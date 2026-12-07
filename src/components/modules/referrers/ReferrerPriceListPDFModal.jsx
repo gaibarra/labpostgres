@@ -1,129 +1,16 @@
-import React, { useEffect, useState } from 'react';
-  import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-  import { Button } from '@/components/ui/button';
-  import { Loader2, FileText } from 'lucide-react';
-  import { loadJsPdf } from '@/lib/dynamicImports';
-
-    const ReferrerPriceListPDFModal = ({ isOpen, onOpenChange, referrer, studies, packagesData }) => {
-      const [pdfUrl, setPdfUrl] = useState('');
-      const [isLoading, setIsLoading] = useState(false);
-
-      useEffect(() => {
-        if (!(isOpen && referrer && studies && packagesData)) return undefined;
-        let isMounted = true;
-        let objectUrl = null;
-        const generatePriceList = async () => {
-          setIsLoading(true);
-          try {
-            const { jsPDF, autoTable } = await loadJsPdf();
-            if (!isMounted) return;
-            const doc = new jsPDF();
-            doc.setFontSize(18);
-            doc.text(`Lista de Precios: ${referrer.name}`, 14, 22);
-            doc.setFontSize(11);
-            doc.setTextColor(100);
-
-            const studyData = (referrer.listaprecios?.studies || [])
-              .map(priceItem => {
-                const study = studies.find(s => s.id === priceItem.itemId);
-                return study ? [study.clave, study.name, `$${parseFloat(priceItem.price).toFixed(2)}`] : null;
-              })
-              .filter(Boolean);
-
-            const packageData = (referrer.listaprecios?.packages || [])
-              .map(priceItem => {
-                const pkg = packagesData.find(p => p.id === priceItem.itemId);
-                return pkg ? [pkg.name, `$${parseFloat(priceItem.price).toFixed(2)}`] : null;
-              })
-              .filter(Boolean);
-
-            let startY = 30;
-
-            if (studyData.length > 0) {
-              doc.setFontSize(14);
-              doc.text("Estudios", 14, startY);
-              startY += 6;
-              autoTable(doc, {
-                startY,
-                head: [['Clave', 'Nombre', 'Precio']],
-                body: studyData,
-                theme: 'striped',
-                headStyles: { fillColor: [41, 128, 185] },
-              });
-              startY = doc.lastAutoTable.finalY + 10;
-            }
-
-            if (packageData.length > 0) {
-              doc.setFontSize(14);
-              doc.text("Paquetes", 14, startY);
-              startY += 6;
-              autoTable(doc, {
-                startY,
-                head: [['Nombre', 'Precio']],
-                body: packageData,
-                theme: 'striped',
-                headStyles: { fillColor: [41, 128, 185] },
-              });
-            }
-
-            if (studyData.length === 0 && packageData.length === 0) {
-              doc.setFontSize(12);
-              doc.text("Este referente no tiene precios asignados.", 14, 40);
-            }
-
-            const pdfBlob = doc.output('blob');
-            objectUrl = URL.createObjectURL(pdfBlob);
-            setPdfUrl(objectUrl);
-          } catch (error) {
-            console.error("Error generating PDF:", error);
-            setPdfUrl('');
-          } finally {
-            if (isMounted) setIsLoading(false);
-          }
-        };
-
-        generatePriceList();
-
-        return () => {
-          isMounted = false;
-          if (objectUrl) {
-            try { URL.revokeObjectURL(objectUrl); } catch (_) { /* ignore */ }
-          }
-        };
-      }, [isOpen, referrer, studies, packagesData]);
-
-      return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="sm:max-w-4xl h-[90vh] flex flex-col bg-slate-50 dark:bg-slate-900">
-            <DialogHeader>
-              <DialogTitle className="flex items-center text-sky-700 dark:text-sky-400">
-                <FileText className="h-6 w-6 mr-2"/>
-                Vista Previa: Lista de Precios - {referrer?.name}
-              </DialogTitle>
-              <DialogDescription>
-                Previsualización del PDF con la lista de precios. Puedes descargarlo o imprimirlo desde el visor.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex-grow my-4 border rounded-md overflow-hidden bg-slate-200 dark:bg-slate-800">
-              {isLoading ? (
-                <div className="flex items-center justify-center h-full">
-                  <Loader2 className="h-8 w-8 animate-spin text-sky-500" />
-                  <p className="ml-2">Generando PDF...</p>
-                </div>
-              ) : pdfUrl ? (
-                <iframe src={pdfUrl} className="w-full h-full" title={`Lista de Precios ${referrer?.name}`} />
-              ) : (
-                <div className="flex items-center justify-center h-full">
-                  <p>No se pudo generar la vista previa del PDF.</p>
-                </div>
-              )}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>Cerrar</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      );
-    };
-
-    export default ReferrerPriceListPDFModal;
+import React,{useEffect,useState} from 'react';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Button} from '@/components/ui/button';
+import {Loader2,Download} from 'lucide-react';
+import {loadJsPdf} from '@/lib/dynamicImports';
+import {formatPrice,priceSourceLabel} from '../../../../shared/referrerPricing.mjs';
+export default function ReferrerPriceListPDFModal({isOpen,onOpenChange,name,data,loading,error,onRetry}) {
+ const [url,setUrl]=useState('');const [generating,setGenerating]=useState(false);const [failure,setFailure]=useState('');const [retry,setRetry]=useState(0);
+ useEffect(()=>{if(!isOpen||!data)return;let alive=true;let objectUrl;setGenerating(true);setFailure('');setUrl('');
+ (async()=>{try{const {jsPDF,autoTable}=await loadJsPdf();if(!alive)return;const doc=new jsPDF();doc.setTextColor(15,118,110);doc.setFontSize(18);const title=doc.splitTextToSize(`Lista de precios · ${data.referrer.name}`,180);doc.text(title,14,20);let y=24+title.length*7;doc.setFontSize(10);doc.setTextColor(80);doc.text(`Emisión: ${new Date().toLocaleDateString('es-MX')} · Moneda: MXN`,14,y);y+=6;doc.text('Tarifa propia del referente; en su ausencia, tarifa de Particular.',14,y);y+=8;
+ for(const [type,label] of [['study','Estudios'],['package','Paquetes']]){const rows=data.items.filter(i=>i.type===type);if(y>260){doc.addPage();y=20;}doc.setTextColor(15,118,110);doc.setFontSize(13);doc.text(label,14,y);autoTable(doc,{startY:y+4,head:[['Clave / concepto','Nombre','Precio MXN','Origen']],body:rows.length?rows.map(i=>[i.clave||'—',i.name,formatPrice(i.price),priceSourceLabel[i.source]]):[['—','Sin conceptos','—','—']],headStyles:{fillColor:[15,118,110]},styles:{fontSize:9,overflow:'linebreak'},columnStyles:{0:{cellWidth:28},2:{cellWidth:32},3:{cellWidth:28}},margin:{bottom:20}});y=doc.lastAutoTable.finalY+12;}
+ const pages=doc.getNumberOfPages();for(let n=1;n<=pages;n++){doc.setPage(n);doc.setFontSize(8);doc.setTextColor(100);doc.text(`Tarifas a la fecha de emisión. Sin tarifa: requiere configuración. · ${n}/${pages}`,14,287);}
+ objectUrl=URL.createObjectURL(doc.output('blob'));if(alive)setUrl(objectUrl);
+ }catch(e){if(alive)setFailure('No se pudo generar el PDF. Intenta nuevamente.');}finally{if(alive)setGenerating(false);}})();return()=>{alive=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};},[isOpen,data,retry]);
+ const pending=loading||generating;return <Dialog open={isOpen} onOpenChange={onOpenChange}><DialogContent className="lab-experience lab-referrer-dialog sm:max-w-5xl"><DialogHeader><DialogTitle>Lista de precios · {name}</DialogTitle><DialogDescription>Incluye tarifas propias y heredadas de Particular, con su origen y fecha de emisión.</DialogDescription></DialogHeader>{pending?<div role="status" className="p-8 flex gap-2"><Loader2 className="h-5 w-5 animate-spin"/>Preparando documento…</div>:error||failure?<div role="alert" className="p-6 space-y-3"><p>{error||failure}</p><Button variant="outline" onClick={error?onRetry:()=>setRetry(v=>v+1)}>Reintentar</Button></div>:url?<iframe className="w-full h-[60vh] rounded-xl border bg-muted" src={url} title={`Lista de precios de ${name}`}/>:null}<div className="flex flex-wrap justify-end gap-2">{url&&!pending&&!error&&<Button asChild><a href={url} download={`Tarifas-${name.replace(/[^\p{L}\p{N} -]/gu,'')}.pdf`}><Download className="mr-2 h-4 w-4"/>Descargar PDF</a></Button>}<Button variant="outline" onClick={()=>onOpenChange(false)}>Cerrar</Button></div></DialogContent></Dialog>;
+}

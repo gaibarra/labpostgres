@@ -30,6 +30,8 @@ const SystemAuditLog = lazy(() => import('@/components/modules/administration/Sy
 const GeneralSettings = lazy(() => import('@/components/modules/administration/GeneralSettings'));
 const BranchManagement = lazy(() => import('@/components/modules/administration/BranchManagement'));
 const Finance = lazy(() => import('@/components/modules/Finance'));
+const MarketingCRM = lazy(() => import('@/components/modules/marketing/CRM'));
+const MarketingCalendar = lazy(() => import('@/components/modules/marketing/MarketingCalendar'));
 const Marketing = lazy(() => import('@/components/modules/Marketing'));
 const AdCampaigns = lazy(() => import('@/components/modules/marketing/AdCampaigns'));
 const SocialMediaManagement = lazy(() => import('@/components/modules/marketing/SocialMediaManagement'));
@@ -44,6 +46,7 @@ const InvoicingAndReceipts = lazy(() => import('@/components/modules/finance/Inv
 const TaxConfiguration = lazy(() => import('@/components/modules/finance/TaxConfiguration'));
 const CashFlow = lazy(() => import('@/components/modules/finance/CashFlow'));
 const BillingReport = lazy(() => import('@/components/modules/finance/BillingReport'));
+const ReagentsManagement = lazy(() => import('@/components/modules/finance/ReagentsManagement'));
 
 const RouteFallback = () => (
   <div className="flex h-screen w-full items-center justify-center bg-background text-muted-foreground">
@@ -95,7 +98,10 @@ function App() {
             <Route path="/finance/tax-configuration" element={<TaxConfiguration />} />
             <Route path="/finance/cash-flow" element={<CashFlow />} />
             <Route path="/finance/billing-report" element={<BillingReport />} />
+            <Route path="/finance/reagents" element={<ReagentsManagement />} />
             <Route path="/marketing" element={<Marketing />} />
+            <Route path="/marketing/crm" element={<MarketingCRM />} />
+            <Route path="/marketing/calendar" element={<MarketingCalendar />} />
             <Route path="/marketing/ad-campaigns" element={<AdCampaigns />} />
             <Route path="/marketing/social-media" element={<SocialMediaManagement />} />
             <Route path="/marketing/email-marketing" element={<EmailMarketing />} />

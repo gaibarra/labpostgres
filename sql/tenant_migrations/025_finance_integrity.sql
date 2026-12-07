@@ -1,0 +1,11 @@
+BEGIN;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS request_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS payments_request_id_unique ON payments(request_id) WHERE request_id IS NOT NULL;
+ALTER TABLE supplier_payments ADD COLUMN IF NOT EXISTS request_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS supplier_payments_request_id_unique ON supplier_payments(request_id) WHERE request_id IS NOT NULL;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1, ADD COLUMN IF NOT EXISTS voided_at timestamptz, ADD COLUMN IF NOT EXISTS void_reason text, ADD COLUMN IF NOT EXISTS concept text, ADD COLUMN IF NOT EXISTS provider text, ADD COLUMN IF NOT EXISTS notes text;
+ALTER TABLE reagent_lots ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+ALTER TABLE reagent_inventory_movements ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+CREATE INDEX IF NOT EXISTS payments_order_date ON payments(work_order_id,payment_date);
+CREATE INDEX IF NOT EXISTS expenses_active_date ON expenses(expense_date) WHERE voided_at IS NULL;
+COMMIT;

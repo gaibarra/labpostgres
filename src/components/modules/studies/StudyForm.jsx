@@ -4,7 +4,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import SearchableSelect from '@/components/ui/SearchableSelect';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import StudyParameters from '@/components/modules/studies/StudyParameters';
 import { Sparkles, Loader2, Info, Save, ChevronDown, ChevronUp, PlusCircle } from 'lucide-react';
@@ -118,23 +117,23 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <ScrollArea className="flex-grow p-1 pr-4">
+    <div className="lab-study-form flex min-w-0 flex-col">
+      <div className="min-w-0 p-1">
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-            <h3 className="text-xl font-semibold text-slate-800 dark:text-slate-200">Detalles del Estudio</h3>
+            <h3 className="text-xl font-semibold text-foreground">Detalles del Estudio</h3>
             <Button
               type="button"
               variant="outline"
               onClick={onAIAssist}
-              className="bg-purple-100 dark:bg-purple-900/50 border-purple-300 dark:border-purple-600 hover:bg-purple-200 dark:hover:bg-purple-800/70 text-purple-700 dark:text-purple-300 w-full sm:w-auto"
+              className="lab-secondary-action lab-tone-violet w-full sm:w-auto"
             >
               <Sparkles className="mr-2 h-4 w-4" />
               Usar Asistente IA
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="lab-form-section grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-3">
               <Label htmlFor="name">Nombre del Estudio</Label>
               <Input id="name" name="name" value={study.name || ''} onChange={handleChange} onBlur={handleNameBlur} disabled={isSubmitting} />
@@ -150,6 +149,7 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
             <div className="md:col-span-2">
               <Label htmlFor="category">Categoría</Label>
               <SearchableSelect
+                popoverClassName="lab-experience lab-study-popover"
                 value={study.category || ''}
                 onValueChange={(val) => handleSelectChange('category', val)}
                 options={studyCategories.map(cat => ({ value: cat, label: cat }))}
@@ -166,7 +166,7 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
             <div className="flex items-center gap-2">
               <Input id="particularPrice" name="particularPrice" type="number" step="0.01" value={study.particularPrice || ''} onChange={handleChange} disabled={isSubmitting} />
               {study.id && (
-                <Button type="button" onClick={handleFormSubmit} size="sm" className="bg-teal-500 hover:bg-teal-600 text-white" disabled={isSubmitting}>
+                <Button type="button" onClick={handleFormSubmit} size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90" disabled={isSubmitting}>
                   <Save className="h-4 w-4 mr-2" />
                   Guardar
                 </Button>
@@ -184,7 +184,7 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
             <Textarea id="indications" name="indications" value={study.indications || ''} onChange={handleChange} disabled={isSubmitting} />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="lab-form-section grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <Label htmlFor="sample_type">Tipo de Muestra</Label>
               <Input id="sample_type" name="sample_type" value={study.sample_type || ''} onChange={handleChange} disabled={isSubmitting} />
@@ -202,21 +202,21 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
           {/* ---- SECCIÓN DE PARÁMETROS ---- */}
           <div className="pt-2 relative z-10">
             <Collapsible open={showParameters} onOpenChange={setShowParameters}>
-              <div className="mx-auto w-full max-w-5xl rounded-xl border border-slate-200/70 dark:border-slate-700/50 bg-slate-50/40 dark:bg-slate-900/30">
-                <div className="flex flex-wrap gap-2 items-center justify-between px-3 py-2">
-                  <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300">Parámetros a reportar</h4>
-                  <div className="flex gap-2">
+              <div className="lab-panel mx-auto w-full min-w-0 border">
+                <div className="lab-panel-heading flex flex-wrap gap-3 items-center justify-between px-4 py-4">
+                  <h4 className="text-sm font-medium text-foreground">Parámetros a reportar</h4>
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       onClick={handleAddParameterClick}
-                      className="text-sky-600 border-sky-600 hover:bg-sky-100 dark:text-sky-400 dark:border-sky-400 dark:hover:bg-slate-800/60"
+                      className="text-primary border-primary/30 hover:bg-accent"
                     >
                       <PlusCircle className="mr-2 h-4 w-4" /> Añadir Parámetro
                     </Button>
                     <CollapsibleTrigger asChild>
-                      <Button type="button" variant="ghost" size="sm" className="hover:bg-slate-200/50 dark:hover:bg-slate-800/50">
+                      <Button type="button" variant="ghost" size="sm" className="hover:bg-accent">
                         {showParameters ? <><ChevronUp className="mr-1 h-4 w-4" /> Ocultar</> : <><ChevronDown className="mr-1 h-4 w-4" /> Mostrar</>}
                       </Button>
                     </CollapsibleTrigger>
@@ -224,7 +224,7 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
                 </div>
                 <CollapsibleContent>
                   <div
-                    className="px-3 pb-3 max-h-[60vh] overflow-y-auto overscroll-contain pr-2 scrollbar-thin"
+                    className="min-w-0 px-3 pb-3 overflow-x-auto"
                     style={{ WebkitOverflowScrolling: 'touch' }}
                   >
                     <StudyParameters
@@ -244,9 +244,9 @@ const StudyForm = forwardRef(function StudyFormFwd({ initialStudy, onSubmit, onC
             </Collapsible>
           </div>
         </div>
-      </ScrollArea>
+      </div>
 
-      <div className="flex-shrink-0 flex justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-700">
+      <div className="lab-form-footer mt-5 flex flex-wrap justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
         <Button type="button" onClick={handleFormSubmit} disabled={isSubmitting}>
           {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Guardando...</> : (study.id ? 'Actualizar Estudio' : 'Guardar Estudio')}

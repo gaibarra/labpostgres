@@ -488,7 +488,7 @@ const StudyParameters = forwardRef(
                 <PlusCircle className="mr-2 h-4 w-4" /> Añadir Parámetro
               </Button>
             </div>
-          <Table className="table-fixed w-full">
+          <Table className="lab-study-table min-w-[760px] w-full">
             <TableHeader>
               <TableRow>
                 <TableHead>Parámetro</TableHead>
@@ -538,7 +538,7 @@ const StudyParameters = forwardRef(
                     <Badge variant={persisted ? 'secondary' : 'outline'} className="text-[10px] px-1 py-0">
                       {persisted ? 'DB' : 'Local'}
                     </Badge>
-          {busy && <Loader2 className="h-3 w-3 animate-spin text-sky-500" />}
+          {busy && <Loader2 className="h-3 w-3 animate-spin text-primary" />}
                   </TableCell>
                   <TableCell className="py-2">
                     <div className="flex flex-col gap-1">
@@ -639,7 +639,7 @@ const StudyParameters = forwardRef(
                         onDoubleClick={() => startUnitEdit(param)}
                       >
                         {param.unit || <span className="text-xs text-muted-foreground">(sin unidad)</span>}
-                        {typeof param.decimal_places === 'number' && <span className="ml-1 text-[10px] text-slate-500">[{param.decimal_places}]</span>}
+                        {typeof param.decimal_places === 'number' && <span className="ml-1 text-[10px] text-muted-foreground">[{param.decimal_places}]</span>}
                       </div>
                     )}
                   </TableCell>

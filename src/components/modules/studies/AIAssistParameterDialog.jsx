@@ -352,7 +352,7 @@ export default function AIAssistParameterDialog({ isOpen, onOpenChange, studyId,
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="lab-experience lab-study-dialog lab-panel sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Parámetro IA</DialogTitle>
           <DialogDescription>Genera un nuevo parámetro basado en una breve descripción o necesidad clínica.</DialogDescription>
@@ -373,7 +373,7 @@ export default function AIAssistParameterDialog({ isOpen, onOpenChange, studyId,
               size="sm"
               onClick={handleSuggest}
               disabled={!canSuggest}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
               data-testid="ai-generate-ranges-btn"
             >
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />} {loading ? 'Generando rangos...' : 'Generar rangos'}
@@ -382,13 +382,13 @@ export default function AIAssistParameterDialog({ isOpen, onOpenChange, studyId,
               <RotateCcw className="mr-2 h-4 w-4" /> Limpiar
             </Button>
             <div className="ml-auto" />
-            <Button type="button" size="sm" onClick={handleAccept} disabled={!canAccept} className="bg-sky-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-sky-700 text-white">Aceptar</Button>
+            <Button type="button" size="sm" onClick={handleAccept} disabled={!canAccept} className="bg-primary disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary/90 text-primary-foreground">Aceptar</Button>
           </div>
           {loading && (
             <div className="w-full space-y-1 text-[11px]">
               <div className="flex justify-between"><span>Generando...</span><span>{progress}%</span></div>
               <div className="h-2 w-full bg-neutral-800 rounded overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-500" style={{ width: `${Math.min(progress,100)}%` }} />
+                <div className="h-full bg-gradient-to-r from-teal-600 to-cyan-600 transition-all duration-500" style={{ width: `${Math.min(progress,100)}%` }} />
               </div>
               {progressMsg && <div className="italic opacity-75">{progressMsg}</div>}
               <div className="flex justify-end">
@@ -400,10 +400,10 @@ export default function AIAssistParameterDialog({ isOpen, onOpenChange, studyId,
           )}
           {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
           {suggestMeta && (
-            <div className="border rounded-md p-3 bg-slate-50 dark:bg-slate-800/40 space-y-2">
+            <div className="border rounded-md p-3 bg-muted/40 space-y-2">
               <p className="text-xs font-semibold opacity-70">Sugerencia IA</p>
               {suggestMeta.reference_ranges?.some(r=>r.source==='catalog') && (
-                <span className="inline-block text-[10px] px-2 py-0.5 rounded bg-blue-600 text-white">Catálogo</span>
+                <span className="inline-block text-[10px] px-2 py-0.5 rounded bg-primary text-primary-foreground">Catálogo</span>
               )}
               {suggestMeta.name && <p className="text-sm"><span className="font-medium">(IA propuso nombre, ignorado)</span> {suggestMeta.name}</p>}
               {(suggestMeta.unit || (suggestMeta.reference_ranges && suggestMeta.reference_ranges.length)) && (

@@ -1,106 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import React, {useEffect,useState} from 'react';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import ReferrerForm from './ReferrerForm';
-import { useToast } from "@/components/ui/use-toast";
-
-const ReferrerFormDialog = ({ isOpen, onOpenChange, referrer, onSave, isSubmitting }) => {
-  const { toast } = useToast();
-  const getInitialState = () => ({
-    id: null,
-    name: '',
-    entity_type: 'Médico',
-    specialty: '',
-    phone_number: '',
-    email: '',
-    address: '',
-    contact_name: '',
-    contact_phone: '',
-    social_media: { facebook: '', instagram: '', whatsapp: '' },
-    listaprecios: { studies: [], packages: [] },
-  });
-
-  const [currentReferrer, setCurrentReferrer] = useState(getInitialState());
-
-  useEffect(() => {
-    if (isOpen) {
-      setCurrentReferrer(referrer || getInitialState());
-    } else {
-      setCurrentReferrer(getInitialState());
-    }
-  }, [referrer, isOpen]);
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    if (name.startsWith('social_media.')) {
-      const key = name.split('social_media.')[1];
-      setCurrentReferrer(prev => ({
-        ...prev,
-        social_media: {
-          ...(prev.social_media && typeof prev.social_media === 'object' ? prev.social_media : {}),
-          [key]: value
-        }
-      }));
-      return;
-    }
-    setCurrentReferrer(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleSelectChange = (name, value) => {
-    setCurrentReferrer(prev => ({ ...prev, [name]: value }));
-  };
-
-  const validateForm = () => {
-    // Email ya no es obligatorio. Solo validamos formato si viene NO vacío.
-    if (!currentReferrer.name || !currentReferrer.entity_type) {
-      toast({
-        title: "Campos obligatorios",
-        description: "Por favor, complete Nombre y Tipo.",
-        variant: "destructive",
-      });
-      return false;
-    }
-    const rawEmail = (currentReferrer.email || '').trim();
-    if (rawEmail.length > 0) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(rawEmail)) {
-        toast({
-          title: "Email inválido",
-          description: "Formato de correo no válido.",
-          variant: "destructive",
-        });
-        return false;
-      }
-    }
-    return true;
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (validateForm()) {
-      onSave(currentReferrer);
-    }
-  };
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg bg-slate-50 dark:bg-slate-900">
-        <DialogHeader>
-          <DialogTitle className="text-sky-700 dark:text-sky-400">{currentReferrer.id ? 'Editar Referente' : 'Registrar Nuevo Referente'}</DialogTitle>
-          <DialogDescription>
-            {currentReferrer.name === 'Particular' ? "Los datos básicos de 'Particular' no son editables. Gestiona sus precios desde el botón 'Precios' en la tabla." : "Completa los datos del referente."}
-          </DialogDescription>
-        </DialogHeader>
-        <ReferrerForm 
-          currentReferrer={currentReferrer}
-          handleInputChange={handleInputChange}
-          handleSelectChange={handleSelectChange}
-          handleSubmit={handleSubmit}
-          closeForm={() => onOpenChange(false)}
-          isSubmitting={isSubmitting}
-        />
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-export default ReferrerFormDialog;
+import DiscardChangesDialog from './DiscardChangesDialog';
+const fields=['name','entity_type','specialty','phone_number','email','address','contact_name','contact_phone'];
+function initial(referrer) {return {id:referrer?.id,...Object.fromEntries(fields.map(f=>[f,referrer?.[f]||(f==='entity_type'?'Médico':'')])),social_media:{facebook:'',instagram:'',whatsapp:'',...(referrer?.social_media||{})}};}
+export default function ReferrerFormDialog({isOpen,onOpenChange,referrer,onSave,isSubmitting}) {
+ const [draft,setDraft]=useState(()=>initial(referrer)); const [baseline,setBaseline]=useState(''); const [errors,setErrors]=useState({}); const [discard,setDiscard]=useState(false);
+ useEffect(()=>{if(isOpen){const value=initial(referrer);setDraft(value);setBaseline(JSON.stringify(value));setErrors({});}},[isOpen,referrer]);
+ const dirty=JSON.stringify(draft)!==baseline;
+ useEffect(()=>{if(!isOpen||!dirty)return;const guard=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',guard);return()=>window.removeEventListener('beforeunload',guard);},[isOpen,dirty]);
+ const close=()=>{if(isSubmitting)return;if(dirty)setDiscard(true);else onOpenChange(false);};
+ const change=(name,value)=>{setDraft(prev=>name.startsWith('social_media.')?{...prev,social_media:{...prev.social_media,[name.split('.')[1]]:value}}:{...prev,[name]:value});setErrors(prev=>({...prev,[name]:undefined,form:undefined}));};
+ const submit=async e=>{e.preventDefault();const next={...draft};fields.forEach(f=>{next[f]=String(next[f]||'').trim();});const invalid={};if(next.name.length<2)invalid.name='Escribe un nombre de al menos dos caracteres.';if(!['Médico','Institución'].includes(next.entity_type))invalid.entity_type='Selecciona un tipo.';if(next.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email))invalid.email='Revisa el formato del correo.';for(const f of ['phone_number','contact_phone'])if(next[f]&&!/^[+\d\s-]{7,20}$/.test(next[f]))invalid[f]='Usa entre 7 y 20 caracteres: números, espacios, + o -.';setErrors(invalid);if(Object.keys(invalid).length)return;try{await onSave(next);}catch(error){setErrors(error.status===409?{name:'Ya existe un referente con ese nombre.'}:{form:error.message});}};
+ return <><Dialog open={isOpen} onOpenChange={open=>{if(!open)close();}}><DialogContent className="lab-experience lab-referrer-dialog sm:max-w-2xl"><DialogHeader><DialogTitle>{draft.id?'Editar referente':'Nuevo referente'}</DialogTitle><DialogDescription>Registra su identidad y contacto. El correo es opcional; sus tarifas se administran por separado.</DialogDescription></DialogHeader><ReferrerForm currentReferrer={draft} errors={errors} handleInputChange={e=>change(e.target.name,e.target.value)} handleSelectChange={change} handleSubmit={submit} closeForm={close} isSubmitting={isSubmitting}/></DialogContent></Dialog><DiscardChangesDialog open={discard} onOpenChange={setDiscard} onDiscard={()=>{setDiscard(false);onOpenChange(false);}}/></>;
+}

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
+import { sendResultReportEmail } from '@/lib/sendResultReportEmail';
 import { Button } from '@/components/ui/button';
 import { useResultWorkflow } from './hooks/useResultWorkflow.js';
 import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
@@ -20,6 +21,8 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
     import { loadJsPdf } from '@/lib/dynamicImports';
 
   const FinalReportPreviewModal = ({ isOpen, onOpenChange, order, patient, referrer, studiesDetails, packagesData, onSend }) => {
+  const emailSendingRef = useRef(false);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
   const [pdfUrl, setPdfUrl] = useState(null);
   // const [aiPreview, setAIPreview] = useState({ order: null, recommendations: null }); // (unused currently)
   const [isAIPreviewOpen, setIsAIPreviewOpen] = useState(false);
@@ -196,6 +199,31 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
 
       const handleSendAction = async (platform) => {
         const labName = labSettings.labInfo?.name || "Laboratorio Clínico Horizonte";
+        if (platform === 'Email') {
+          if (emailSendingRef.current) return;
+          emailSendingRef.current = true;
+          setIsSendingEmail(true);
+          try {
+            await sendResultReportEmail({
+              order, patient, labName,
+              buildPdf: () => generatePdfContent(
+                order, patient, referrer, studiesDetails, packagesData, patientAgeData,
+                labSettings, getReferenceRangeText, evaluateResult, cleanNumericValueForStorage,
+                getStudiesAndParametersForOrder, isCompact,
+                (antibiogramData && antibiogramData.hasData) ? antibiogramData : null,
+                { mode: 'base64' }
+              ),
+            });
+            toast({ title: 'Correo enviado', description: 'El servidor de correo aceptó el envío con el reporte de resultados en PDF adjunto.' });
+            logAuditEvent('ReporteEnviadoExito', { orderId: order.id, platform: 'Email' }, order.createdBy || 'Sistema');
+          } catch (error) {
+            toast({ title: 'No se pudo enviar el reporte', description: error.message || 'Revisa la configuración del correo e inténtalo de nuevo.', variant: 'destructive', duration: 7000 });
+          } finally {
+            emailSendingRef.current = false;
+            setIsSendingEmail(false);
+          }
+          return;
+        }
         const reportSummary = `Resultados de Laboratorio - ${labName}\nFolio: ${order.folio}\nPaciente: ${patient.full_name}`;
         const reminder = `\n\n(Adjunto: Reporte de Resultados en PDF)`;
         // Generate PDF Blob and create object URL (for browser attachment manual flow)
@@ -233,55 +261,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
           });
         } catch(e) { console.warn('Dispatch endpoint failed (non-blocking)', e.message); }
         
-        if (platform === 'Email') {
-          toast({ title: "Enviando...", description: "Generando PDF y enviando por correo." });
-          try {
-            // Generar PDF en Base64
-            const pdfBase64 = await generatePdfContent(
-              order,
-              patient,
-              referrer,
-              studiesDetails,
-              packagesData,
-              patientAgeData,
-              labSettings,
-              getReferenceRangeText,
-              evaluateResult,
-              cleanNumericValueForStorage,
-              getStudiesAndParametersForOrder,
-              isCompact,
-              (antibiogramData && antibiogramData.hasData) ? antibiogramData : null,
-              { mode: 'base64' }
-            );
-
-            // Enviar al backend
-            const sendRes = await apiClient.post(`/work-orders/${order.id}/send-report/email`, {
-               pdfBase64,
-               patient: { full_name: patient.full_name, email: patient.email },
-               labName
-            });
-
-            if (sendRes && sendRes.ok) {
-              toast({ title: "Correo Enviado", description: `El reporte ha sido enviado a ${patient.email || 'el destinatario'}.` });
-              logAuditEvent('ReporteEnviadoExito', { orderId: order.id, platform: 'Email' }, order.createdBy || 'Sistema');
-            } else {
-              throw new Error('El servidor no confirmó el envío.');
-            }
-          } catch (e) {
-            console.error('[EMAIL_SEND_CLIENT_FAIL]', e);
-            toast({ 
-              title: "No se pudo enviar automáticamente", 
-              description: "El servidor no pudo enviar el correo (posiblemente falta configurar SMTP). Se abrirá su cliente de correo local.", 
-              variant: "destructive",
-              duration: 5000 
-            });
-            // Fallback: mailto
-            const subject = `Resultados de Laboratorio - ${patient.full_name} - Folio ${order.folio}`;
-            const body = `Estimado(a) ${patient.full_name},\n\n${reportSummary}\n\nAdjuntamos su reporte de resultados en PDF.\n\nSaludos cordiales,\n${labName}`;
-            const mailtoLink = `mailto:${patient.email || ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-            window.location.href = mailtoLink;
-          }
-        } else if (platform === 'Telegram') {
+        if (platform === 'Telegram') {
           const telegramMessage = `Estimado(a) ${patient.full_name},\n${reportSummary}${reminder}\n\nSaludos cordiales,\n${labName}`;
           let telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(reportSummary)}&text=${encodeURIComponent(telegramMessage)}`;
           
@@ -322,17 +302,17 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
         <>
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
           <DialogContent
-            className="sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl bg-slate-50 dark:bg-slate-900 max-h-[95vh] flex flex-col p-0"
+            className="lab-experience lab-order-dialog sm:max-w-4xl md:max-w-5xl lg:max-w-6xl xl:max-w-7xl bg-slate-50 dark:bg-slate-900 max-h-[95vh] flex flex-col p-0"
             aria-describedby="pdf-preview-description"
           >
             <DialogDescription id="pdf-preview-description">
               Previsualización del PDF generado para el paciente. Revisa el contenido antes de descargar.
             </DialogDescription>
             <DialogHeader className="p-6 pb-0 shrink-0">
-              <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center justify-between">
+              <DialogTitle className="text-primary flex flex-wrap items-center gap-3 justify-between">
                 <CheckSquare className="h-7 w-7 mr-2 text-sky-500" />
                 <span>
-                  Reporte: {order.folio} {order.status && <span className="ml-3 text-xs font-medium px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-800/40 text-sky-700 dark:text-sky-300">{order.status}{order.results_finalized ? ' ✓' : ''}</span>}
+                  Reporte: {order.folio} {order.status && <span className="ml-3 text-xs font-medium px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-800/40 text-primary">{order.status}{order.results_finalized ? ' ✓' : ''}</span>}
                 </span>
                 <label className="ml-3 inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                   <input type="checkbox" className="accent-sky-600" checked={isCompact} onChange={(e)=>setIsCompact(e.target.checked)} />
@@ -445,7 +425,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
             </div>
 
             <DialogFooter className="bg-slate-50 dark:bg-slate-900 p-6 border-t dark:border-slate-700 shrink-0">
-               <div className="flex w-full justify-between items-center">
+               <div className="flex flex-wrap gap-3 w-full justify-between items-center">
                  <div className="flex gap-2">
                    {(order.status === 'Reportada' || order.status === 'Entregada') && (
                      <Button type="button" variant="outline" size="sm" onClick={async ()=>{
@@ -461,6 +441,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                  order={order}
                  generatePDF={handleGeneratePDF}
                  handleSendAction={handleSendAction}
+                 isSendingEmail={isSendingEmail}
                  onOpenChange={onOpenChange}
                  onAIAssist={() => setIsAIModalOpen(true)}
                  />
@@ -560,7 +541,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
           }
           setIsAIPreviewOpen(open);
         }}>
-          <DialogContent aria-describedby="ai-pdf-preview-description">
+          <DialogContent className="lab-experience lab-order-dialog" aria-describedby="ai-pdf-preview-description">
             <DialogHeader>
               <DialogTitle>Previsualización de Recomendaciones IA (PDF)</DialogTitle>
             </DialogHeader>

@@ -1,13 +1,14 @@
+import { saveReferrerTariff } from '@/lib/referrerTariffApi';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from "@/components/ui/use-toast";
-import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import EmptyState from '@/components/ui/EmptyState';
+import { Loader2, Package } from 'lucide-react';
 // Migrated off Supabase: now uses REST endpoints via apiClient
 import { apiClient } from '@/lib/apiClient';
 import { useAuth } from '@/contexts/AuthContext';
 import { logAuditEvent } from '@/lib/auditUtils';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 import PackagesHeader from './packages/PackagesHeader';
@@ -40,11 +41,13 @@ const Packages = () => {
   const [packageToDelete, setPackageToDelete] = useState(null);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
+    setLoadError('');
     try {
       // Get detailed packages with items aggregated
   const pkgResp = await apiClient.get('/packages/detailed?limit=5000');
@@ -56,6 +59,7 @@ const Packages = () => {
       const part = refResp.data?.find(r=>r.name==='Particular') || refResp.data?.[0] || null;
       setParticularReferrer(part);
     } catch (error) {
+      setLoadError(error.message);
       toast({ title: 'Error al cargar datos', description: error.message, variant: 'destructive' });
     } finally {
       setIsLoading(false);
@@ -217,11 +221,7 @@ const Packages = () => {
 
       const priceNum = parseFloat(particularPrice);
       if (!isNaN(priceNum) && particularReferrer) {
-        const priceList = { ...(particularReferrer.listaprecios || { studies: [], packages: [] }) };
-        if (!Array.isArray(priceList.packages)) priceList.packages = [];
-        const existingPriceIndex = priceList.packages.findIndex(p => p.itemId === savedPackage.id);
-        if (existingPriceIndex > -1) priceList.packages[existingPriceIndex].price = priceNum; else priceList.packages.push({ itemId: savedPackage.id, price: priceNum, itemType: 'package' });
-        await apiClient.put(`/referrers/${particularReferrer.id}`, { listaprecios: priceList });
+        await saveReferrerTariff(particularReferrer, 'package', savedPackage.id, priceNum);
       }
 
       await loadData();
@@ -274,11 +274,7 @@ const Packages = () => {
     try {
       await apiClient.delete(`/packages/${packageToDelete.id}`);
       if (particularReferrer) {
-        const priceList = { ...(particularReferrer.listaprecios || {}) };
-        if (Array.isArray(priceList.packages)) {
-          priceList.packages = priceList.packages.filter(p => p.itemId !== packageToDelete.id);
-          try { await apiClient.put(`/referrers/${particularReferrer.id}`, { listaprecios: priceList }); } catch(e){ console.error('Error actualizando precios Particular:', e); }
-        }
+        await saveReferrerTariff(particularReferrer, 'package', packageToDelete.id, null);
       }
   await logAuditEvent('PaqueteEliminado', { packageId: packageToDelete.id, packageName: packageToDelete.name });
       toast({ title: '¡Paquete Eliminado!', description: 'El paquete y sus precios asociados han sido eliminados.', variant: 'destructive' });
@@ -316,9 +312,8 @@ const Packages = () => {
   );
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+    <div className="lab-experience lab-page lab-packages lab-tone-teal space-y-6">
       <PackageHelpDialog open={isHelpDialogOpen} onOpenChange={setIsHelpDialogOpen} />
-      <Card className="shadow-xl glass-card flex flex-col h-[calc(100vh-100px)]">
         <PackagesHeader
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
@@ -326,11 +321,17 @@ const Packages = () => {
           onHelpClick={() => setIsHelpDialogOpen(true)}
           isSubmitting={isSubmitting}
         />
-        <CardContent className="flex-grow p-2 md:p-6 pt-0">
+      <Card className="lab-panel overflow-hidden">
+        <div className="lab-panel-heading flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="font-semibold">Catálogo de paquetes</h2><p className="text-sm text-muted-foreground">Composición y tarifa Particular de cada perfil.</p></div><span className="lab-status">{filteredPackages.length} paquetes</span></div>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-sky-600" /></div>
+            <div className="flex justify-center items-center gap-3 p-12" role="status"><Loader2 className="h-5 w-5 animate-spin text-primary" />Cargando paquetes…</div>
+          ) : loadError ? (
+            <div className="p-6 space-y-3" role="alert"><p>No se pudo cargar el catálogo. {loadError}</p><Button variant="outline" onClick={loadData}>Reintentar</Button></div>
+          ) : filteredPackages.length === 0 ? (
+            <EmptyState className="lab-package-empty m-4" icon={Package} title="No se encontraron paquetes" description="Prueba otro nombre o registra un nuevo paquete." />
           ) : (
-            <ScrollArea className="h-[calc(100vh-250px)]">
+            <div>
               {isMobile ? (
                  <PackagesCardView
                     packages={filteredPackages}
@@ -352,11 +353,11 @@ const Packages = () => {
                   />
                 </div>
               )}
-            </ScrollArea>
+            </div>
           )}
         </CardContent>
         {!isLoading && packages.length > 0 && (
-          <CardFooter className="text-sm text-muted-foreground p-4 md:p-6 pt-0">
+          <CardFooter className="text-sm text-muted-foreground border-t p-4">
             Mostrando {filteredPackages.length} de {packages.length} paquetes.
           </CardFooter>
         )}
@@ -381,7 +382,7 @@ const Packages = () => {
         isSubmitting={isSubmitting}
       />
 
-    </motion.div>
+    </div>
   );
 };
 

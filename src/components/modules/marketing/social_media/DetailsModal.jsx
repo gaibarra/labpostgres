@@ -9,7 +9,7 @@ import { format } from 'date-fns';
 const DetailsModal = ({ isOpen, onOpenChange, selectedPost }) => {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">Detalles de Publicación: {selectedPost?.platform}</DialogTitle>
           <DialogDescription>Información y métricas (simuladas) de la publicación.</DialogDescription>

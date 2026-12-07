@@ -1,3 +1,4 @@
+import { saveReferrerTariff } from '@/lib/referrerTariffApi';
 import { useState, useCallback, useEffect } from 'react';
 import useSWR from 'swr';
 import { toast } from 'sonner';
@@ -398,16 +399,9 @@ export const useStudies = (searchTerm) => {
   const updateParticularPrice = useCallback(async (studyId, price) => {
     if (price === undefined || !particularReferrer) return;
     try {
-      // Re-fetch referrer
-      const refDataArr = await apiClient.get('/referrers?limit=1&search=Particular');
-      const fresh = Array.isArray(refDataArr?.data) ? refDataArr.data.find(r => r.name === 'Particular') : null;
-      if (!fresh) throw new Error('Referente Particular no encontrado');
       const newPrice = cleanReferenceValueForStorage(price);
-      const priceList = fresh.listaprecios || { studies: [] };
-      const studies = Array.isArray(priceList.studies) ? [...priceList.studies] : [];
-      const idx = studies.findIndex(p => p.itemId === studyId);
-      if (idx > -1) studies[idx].price = newPrice; else studies.push({ itemId: studyId, price: newPrice });
-      await apiClient.put(`/referrers/${fresh.id}`, { listaprecios: { ...priceList, studies } });
+      if (newPrice === '' || newPrice === null) return;
+      await saveReferrerTariff(particularReferrer, 'study', studyId, Number(newPrice));
     } catch (e) {
       toast.warning('Precio Particular no actualizado', { description: e.message });
     }
@@ -480,12 +474,9 @@ export const useStudies = (searchTerm) => {
   const updateStudyPrices = useCallback(async (studyId, referrerId, newPrice) => {
     try {
       const price = cleanReferenceValueForStorage(newPrice);
-      const ref = await apiClient.get(`/referrers/${referrerId}`);
-      const current = ref?.listaprecios || { studies: [] };
-      const studiesArr = Array.isArray(current.studies) ? [...current.studies] : [];
-      const i = studiesArr.findIndex(x => x.itemId === studyId);
-      if (i > -1) studiesArr[i] = { ...studiesArr[i], price }; else studiesArr.push({ itemId: studyId, price });
-      await apiClient.put(`/referrers/${referrerId}`, { listaprecios: { ...current, studies: studiesArr } });
+      const ref = referrers.find(r => r.id === referrerId);
+      if (!ref) throw new Error('Recarga los referentes antes de editar la tarifa.');
+      await saveReferrerTariff(ref, 'study', studyId, newPrice === null ? null : Number(price));
       if (typeof loadData === 'function') await loadData();
       toast.success('Precio actualizado');
       return true;
@@ -493,7 +484,7 @@ export const useStudies = (searchTerm) => {
       toast.error('No se pudo actualizar el precio', { description: e.message });
       return false;
     }
-  }, [loadData]);
+  }, [loadData, referrers]);
 
   return {
     studies: data?.studies || [],

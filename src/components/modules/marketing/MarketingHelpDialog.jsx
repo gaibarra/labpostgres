@@ -41,7 +41,7 @@ const MarketingHelpDialog = ({ open, onOpenChange }) => {
                 <p><strong>Flujo de Trabajo:</strong></p>
                 <ol className="list-decimal list-inside space-y-2 pl-2">
                   <li><strong>Estrategia (Fuera de la app):</strong> Define tu público objetivo (ej. personas de 30-50 años interesadas en salud preventiva) y tu presupuesto mensual.</li>
-                  <li><strong>Creación (En Google/Facebook Ads):</strong> Crea anuncios atractivos con un llamado a la acción claro (ej. "Agenda tu chequeo anual con 20% de descuento").</li>
+                  <li><strong>Creación (En Google/Facebook Ads):</strong> Crea anuncios atractivos con un llamado a la acción claro (ej. &quot;Agenda tu chequeo anual con 20% de descuento&quot;).</li>
                   <li><strong>Gestión (Dentro de la app):</strong> Usa este módulo para vincular tus campañas. Aquí podrás ver un resumen del rendimiento: cuántas personas ven tus anuncios y cuántas agendan una cita gracias a ellos.</li>
                   <li><strong>Optimización:</strong> Revisa qué anuncios funcionan mejor y ajusta tu estrategia para obtener más pacientes por menos inversión.</li>
                 </ol>
@@ -97,8 +97,8 @@ const MarketingHelpDialog = ({ open, onOpenChange }) => {
                 <p className="font-semibold mb-2">Objetivo: Que te encuentren en Google cuando busquen servicios de laboratorio.</p>
                 <p><strong>Flujo de Trabajo:</strong></p>
                 <ol className="list-decimal list-inside space-y-2 pl-2">
-                  <li><strong>Investigación de Palabras Clave (Fuera de la app):</strong> Piensa cómo te buscarían tus pacientes (ej. "laboratorio de análisis clínicos cerca de mí", "precio de biometría hemática").</li>
-                  <li><strong>Creación de Contenido (Dentro de la app):</strong> Escribe artículos para un blog o páginas en tu sitio web respondiendo a esas búsquedas. Por ejemplo, un artículo sobre "Para qué sirve un perfil tiroideo".</li>
+                  <li><strong>Investigación de Palabras Clave (Fuera de la app):</strong> Piensa cómo te buscarían tus pacientes (ej. &quot;laboratorio de análisis clínicos cerca de mí&quot;, &quot;precio de biometría hemática&quot;).</li>
+                  <li><strong>Creación de Contenido (Dentro de la app):</strong> Escribe artículos para un blog o páginas en tu sitio web respondiendo a esas búsquedas. Por ejemplo, un artículo sobre &quot;Para qué sirve un perfil tiroideo&quot;.</li>
                   <li><strong>Optimización Técnica:</strong> Este módulo te ayudará a revisar que tu sitio web sea rápido y fácil de usar en celulares, factores clave para Google.</li>
                   <li><strong>Monitoreo:</strong> Sigue tu posición en Google para las palabras clave más importantes y ajusta tu contenido.</li>
                 </ol>
@@ -118,7 +118,7 @@ const MarketingHelpDialog = ({ open, onOpenChange }) => {
                 <p>Este módulo es transversal. No requiere una acción inicial, sino que se alimenta de los demás.</p>
                 <ul className="list-disc list-inside space-y-2 pl-2">
                   <li><strong>Visualización Centralizada:</strong> En lugar de ir a Google, Facebook y tu plataforma de email por separado, aquí verás los datos más importantes en un solo lugar.</li>
-                  <li><strong>Indicadores Clave (KPIs):</strong> Monitorea métricas como "Costo por Adquisición de Paciente" (cuánto inviertes para conseguir un nuevo paciente) o "Tasa de Retención".</li>
+                  <li><strong>Indicadores Clave (KPIs):</strong> Monitorea métricas como &quot;Costo por Adquisición de Paciente&quot; (cuánto inviertes para conseguir un nuevo paciente) o &quot;Tasa de Retención&quot;.</li>
                   <li><strong>Toma de Decisiones:</strong> Usa estos datos para decidir dónde invertir más tiempo y dinero. Si el email marketing te trae pacientes leales a bajo costo, ¡poténcialo!</li>
                 </ul>
               </AccordionContent>
@@ -135,7 +135,7 @@ const MarketingHelpDialog = ({ open, onOpenChange }) => {
                 <p className="font-semibold mb-2">Objetivo: Recompensar a tus pacientes recurrentes y convertirlos en promotores.</p>
                 <p><strong>Flujo de Trabajo:</strong></p>
                 <ol className="list-decimal list-inside space-y-2 pl-2">
-                  <li><strong>Diseño del Programa (Dentro de la app):</strong> Define las reglas. Por ejemplo, "Acumula 5 visitas y obtén un 50% de descuento en la sexta" o "Trae a un amigo y ambos reciben un 15% de descuento".</li>
+                  <li><strong>Diseño del Programa (Dentro de la app):</strong> Define las reglas. Por ejemplo, &quot;Acumula 5 visitas y obtén un 50% de descuento en la sexta&quot; o &quot;Trae a un amigo y ambos reciben un 15% de descuento&quot;.</li>
                   <li><strong>Implementación:</strong> El sistema registrará automáticamente las visitas de cada paciente y les asignará los beneficios cuando cumplan las condiciones.</li>
                   <li><strong>Comunicación:</strong> Usa el módulo de Email Marketing para informar a tus pacientes sobre el programa de lealtad y recordarles sus beneficios.</li>
                   <li><strong>Análisis:</strong> Mide cuántos pacientes participan y el impacto que tiene en la frecuencia de sus visitas.</li>

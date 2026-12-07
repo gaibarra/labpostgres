@@ -1,5 +1,10 @@
+import { useMarketingData } from './shared/MarketingUI';
+import DraftAssistant from './shared/DraftAssistant';
+import { SectionHero } from '@/components/ui/section-hero';
+import { Link } from 'react-router-dom';
+import '@/styles/marketing.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +14,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { motion } from 'framer-motion';
-import { Users as SocialIcon, PlusCircle, Edit3, Search, Eye, Archive, Image as ImageIcon, Video, Link as LinkIcon, MessageSquare, ThumbsUp, Share2, Loader2 } from 'lucide-react';
+import { PlusCircle, Edit3, Search, Eye, Archive, Image as ImageIcon, Video, Link as LinkIcon, MessageSquare, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { logAuditEvent } from '@/lib/auditUtils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -41,6 +46,8 @@ const contentTypes = ['Texto', 'Imagen', 'Video', 'Enlace', 'Historia'];
 const postStatuses = ['Borrador', 'Programada', 'Publicada', 'Archivada', 'Error al publicar'];
 
 const SocialMediaManagement = () => {
+  const marketingAccess=useMarketingData('/marketing/access');
+  const canEdit=!!marketingAccess.data?.manage_campaigns;
   const { toast } = useToast();
   const { user } = useAuth();
   const [posts, setPosts] = useState([]);
@@ -187,22 +194,11 @@ const SocialMediaManagement = () => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="space-y-6"
+      className="lab-experience lab-tone-teal lab-page lab-marketing space-y-6"
     >
+      <Button variant="ghost" asChild><Link to="/marketing">← Marketing y crecimiento</Link></Button>
       <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-theme-celestial/20 via-theme-powder/20 to-theme-periwinkle/20 dark:from-theme-celestial/30 dark:via-theme-powder/30 dark:to-theme-periwinkle/30 p-6">
-          <div className="flex items-center">
-            <SocialIcon className="h-10 w-10 mr-4 text-theme-celestial dark:text-theme-celestial-light" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-theme-midnight dark:text-theme-powder">
-                Gestión de Redes Sociales
-              </CardTitle>
-              <CardDescription className="text-theme-davy dark:text-theme-powder/80">
-                Planifica, programa y analiza tus publicaciones en redes sociales.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <SectionHero eyebrow="CRECIMIENTO DEL LABORATORIO" title="Redes sociales"><p className="lab-hero-description">Organiza tus borradores y fechas editoriales. Los estados se registran manualmente; guardar no publica en las redes.</p></SectionHero>
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
             <div className="relative w-full sm:w-1/3">
@@ -215,7 +211,7 @@ const SocialMediaManagement = () => {
                 className="pl-10 bg-white dark:bg-theme-davy-dark/50 border-theme-powder dark:border-theme-davy"
               />
             </div>
-            <Button onClick={() => openForm('new')} className="w-full sm:w-auto bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white">
+            <Button disabled={!canEdit} onClick={() => openForm('new')} className="w-full sm:w-auto bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white">
               <PlusCircle className="mr-2 h-4 w-4" /> Nueva Publicación
             </Button>
           </div>
@@ -258,11 +254,11 @@ const SocialMediaManagement = () => {
                       <Button variant="outline" size="icon" onClick={() => handleViewDetails(post)} title="Ver Detalles" className="border-theme-celestial text-theme-celestial hover:bg-theme-celestial/10">
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="outline" size="icon" onClick={() => openForm('edit', post)} title="Editar Publicación" className="border-theme-celestial text-theme-celestial hover:bg-theme-celestial/10">
+                      <Button variant="outline" size="icon" disabled={!canEdit} onClick={() => openForm('edit', post)} title="Editar Publicación" className="border-theme-celestial text-theme-celestial hover:bg-theme-celestial/10">
                         <Edit3 className="h-4 w-4" />
                       </Button>
                       {post.status !== 'Archivada' && (
-                        <Button variant="outline" size="icon" onClick={() => handleArchivePost(post.id)} title="Archivar Publicación" className="border-theme-davy text-theme-davy hover:bg-theme-davy/10" disabled={isLoading}>
+                        <Button variant="outline" size="icon" onClick={() => handleArchivePost(post.id)} title="Archivar Publicación" className="border-theme-davy text-theme-davy hover:bg-theme-davy/10" disabled={isLoading||!canEdit}>
                           <Archive className="h-4 w-4" />
                         </Button>
                       )}
@@ -280,7 +276,7 @@ const SocialMediaManagement = () => {
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={(isOpen) => { setIsFormOpen(isOpen); if (!isOpen) { setCurrentPost(initialPostForm); setPublishTime('10:00');} }}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh]">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-2xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">
               {formMode === 'new' ? 'Nueva Publicación para Redes Sociales' : `Editar Publicación: ${currentPost.platform}`}
@@ -327,7 +323,7 @@ const SocialMediaManagement = () => {
               </div>
               <div>
                 <Label htmlFor="postContent">Contenido</Label>
-                <Textarea id="postContent" value={currentPost.content} onChange={(e) => handleInputChange('content', e.target.value)} placeholder="Escribe tu publicación aquí..." rows={5}/>
+                <DraftAssistant channel={currentPost.platform} context={currentPost.notes} onApply={content=>setCurrentPost({...currentPost,content})}/><Textarea id="postContent" value={currentPost.content} onChange={(e) => handleInputChange('content', e.target.value)} placeholder="Escribe tu publicación aquí..." rows={5}/>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -350,8 +346,8 @@ const SocialMediaManagement = () => {
             </div>
           </ScrollArea>
           <DialogFooter className="pt-4">
-            <DialogClose asChild><Button variant="outline" disabled={isLoading}>Cancelar</Button></DialogClose>
-            <Button onClick={handleSavePost} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white" disabled={isLoading}>
+            <DialogClose asChild><Button variant="outline" disabled={isLoading||!canEdit}>Cancelar</Button></DialogClose>
+            <Button onClick={handleSavePost} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white" disabled={isLoading||!canEdit}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {formMode === 'new' ? 'Crear Publicación' : 'Guardar Cambios'}
             </Button>
@@ -360,10 +356,10 @@ const SocialMediaManagement = () => {
       </Dialog>
 
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">Detalles de Publicación: {selectedPostDetails?.platform}</DialogTitle>
-            <DialogDescription>Información y métricas (simuladas) de la publicación.</DialogDescription>
+            <DialogDescription>Contenido y planificación de la publicación.</DialogDescription>
           </DialogHeader>
           {selectedPostDetails && (
             <ScrollArea className="max-h-[60vh] pr-3">
@@ -377,15 +373,7 @@ const SocialMediaManagement = () => {
                 <p className="text-sm bg-slate-100 dark:bg-theme-davy-dark/30 p-2 rounded whitespace-pre-wrap">{selectedPostDetails.content}</p>
                 <p><strong>Hashtags:</strong> {selectedPostDetails.hashtags || 'Ninguno'}</p>
                 <p><strong>Notas:</strong> {selectedPostDetails.notes || 'Ninguna'}</p>
-                <Card className="mt-4 bg-slate-50 dark:bg-theme-davy-dark/30">
-                  <CardHeader><CardTitle className="text-md">Métricas de Engagement (Simuladas)</CardTitle></CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2 text-sm">
-                    <p className="flex items-center"><ThumbsUp className="h-4 w-4 mr-1 text-blue-500"/> Likes: {selectedPostDetails.engagement.likes.toLocaleString()}</p>
-                    <p className="flex items-center"><MessageSquare className="h-4 w-4 mr-1 text-green-500"/> Comentarios: {selectedPostDetails.engagement.comments.toLocaleString()}</p>
-                    <p className="flex items-center"><Share2 className="h-4 w-4 mr-1 text-purple-500"/> Compartidos: {selectedPostDetails.engagement.shares.toLocaleString()}</p>
-                    <p className="flex items-center"><Eye className="h-4 w-4 mr-1 text-gray-500"/> Vistas: {selectedPostDetails.engagement.views.toLocaleString()}</p>
-                  </CardContent>
-                </Card>
+                <div className="lab-panel p-4 text-sm text-muted-foreground">Las métricas de esta plataforma todavía no están conectadas. Consulta las oportunidades registradas por campaña en Resultados de marketing.</div>
               </div>
             </ScrollArea>
           )}

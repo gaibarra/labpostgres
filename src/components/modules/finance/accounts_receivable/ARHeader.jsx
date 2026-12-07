@@ -27,7 +27,7 @@ const ARHeader = ({
       <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Rango de Fechas (Orden)</label>
-          <DatePickerWithRange date={dateRange} onDateChange={onDateChange} disabled={isLoading} />
+          <DatePickerWithRange popoverClassName="lab-experience lab-tone-teal lab-finance" date={dateRange} onDateChange={onDateChange} disabled={isLoading} />
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Filtrar Por</label>

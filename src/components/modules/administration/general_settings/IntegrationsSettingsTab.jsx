@@ -4,10 +4,39 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BrainCircuit, Mail, MessageSquare, Send } from 'lucide-react';
 
+function ProtectedApiKey({ integrations, field, provider, onChange }) {
+  const value = typeof integrations[field] === 'string' ? integrations[field] : '';
+  const configured = integrations[`${field}Configured`] === true;
+  const message = value
+    ? `${provider}: ${configured ? 'reemplazo' : 'clave'} pendiente de guardar.`
+    : configured
+      ? `${provider}: clave guardada y protegida.`
+      : `${provider}: no hay una clave guardada.`;
+  return (
+    <div>
+      <Label htmlFor={field}>{provider} API Key</Label>
+      <Input
+        id={field}
+        type="password"
+        autoComplete="new-password"
+        spellCheck={false}
+        aria-describedby={`${field}-status ${field}-help`}
+        value={value}
+        onChange={event => onChange('integrations', field, event.target.value)}
+        placeholder={configured ? 'Clave guardada · escribe solo para reemplazar' : 'Pega tu clave API'}
+      />
+      <p id={`${field}-status`} role="status" className="mt-2 text-xs text-muted-foreground">{message}</p>
+      <p id={`${field}-help`} className="mt-1 text-xs text-muted-foreground">
+        {configured ? 'Deja el campo vacío para conservarla. La conexión con el proveedor no se ha verificado.' : 'Pulsa Guardar sección para aplicar el cambio.'}
+      </p>
+    </div>
+  );
+}
+
 const IntegrationsSettingsTab = ({ settings, handleInputChange }) => {
   const integrations = settings?.integrations || {};
   const smtp = integrations.smtp || {};
-  const hasOpenAi = !!(integrations.openaiApiKey || integrations.openaiApiKeyPreview);
+  const hasOpenAi = !!(integrations.openaiApiKey || integrations.openaiApiKeyPreview || integrations.openaiApiKeyConfigured);
   const openAiPreview = integrations.openaiApiKeyPreview || (hasOpenAi && integrations.openaiApiKey ? `${integrations.openaiApiKey.slice(0,4)}***${integrations.openaiApiKey.slice(-4)}` : '');
   const meta = integrations._meta || {};
   const openAiMeta = meta.openaiApiKey || meta.openAIKey || null;
@@ -59,7 +88,7 @@ const IntegrationsSettingsTab = ({ settings, handleInputChange }) => {
               />
               {hasOpenAi && (
                 <div className="mt-1 text-xs text-muted-foreground flex items-center gap-2">
-                  <span>Clave guardada: <span className="font-mono">{openAiPreview}</span></span>
+                  <span>Clave guardada: <span className="font-mono">{openAiPreview||'Protegida'}</span></span>
                   {openAiMeta && openAiMeta.updatedAt && (
                     <span className="ml-2">Actualizada: {new Date(openAiMeta.updatedAt).toLocaleString()}</span>
                   )}
@@ -77,14 +106,8 @@ const IntegrationsSettingsTab = ({ settings, handleInputChange }) => {
                 </div>
               )}
             </div>
-            <div>
-              <Label htmlFor="deepseekKey">Deepseek API Key</Label>
-              <Input id="deepseekKey" type="password" value={integrations.deepseekKey || ''} onChange={(e) => { console.log('[IntegrationsSettingsTab] onChange deepseekKey'); handleInputChange('integrations', 'deepseekKey', e.target.value); }} placeholder="dk-..." />
-            </div>
-            <div>
-              <Label htmlFor="perplexityKey">Perplexity API Key</Label>
-              <Input id="perplexityKey" type="password" value={integrations.perplexityKey || ''} onChange={(e) => { console.log('[IntegrationsSettingsTab] onChange perplexityKey'); handleInputChange('integrations', 'perplexityKey', e.target.value); }} placeholder="pplx-..." />
-            </div>
+            <ProtectedApiKey integrations={integrations} field="deepseekKey" provider="DeepSeek" onChange={handleInputChange} />
+            <ProtectedApiKey integrations={integrations} field="perplexityKey" provider="Perplexity" onChange={handleInputChange} />
           </div>
         </section>
 
@@ -143,9 +166,9 @@ const IntegrationsSettingsTab = ({ settings, handleInputChange }) => {
               </div>
               <div>
                 <Label htmlFor="smtpPass">Password / App Password</Label>
-                <Input id="smtpPass" type="password" value={smtp.pass || ''} onChange={(e)=>{
+                <Input id="smtpPass" type="password" placeholder={smtp.passwordConfigured?'Contraseña guardada; escribe para reemplazar':'clave'} value={smtp.pass || ''} onChange={(e)=>{
                   handleInputChange('integrations','smtp',{ ...smtp, pass: e.target.value });
-                }} placeholder="clave" />
+                }} />
               </div>
               <div>
                 <Label htmlFor="smtpFrom">From (Nombre Visible)</Label>
@@ -164,7 +187,7 @@ const IntegrationsSettingsTab = ({ settings, handleInputChange }) => {
                   Borrar SMTP
                 </button>
                 {smtp.host || smtp.user ? (
-                  <span className="text-[10px] text-green-600 dark:text-green-400 mt-1">Configuración aplicada</span>
+                  <span className="text-[10px] text-green-600 dark:text-green-400 mt-1">Datos configurados · conexión no verificada</span>
                 ) : (
                   <span className="text-[10px] text-amber-600 dark:text-amber-400 mt-1">Usando defaults/env</span>
                 )}

@@ -38,6 +38,12 @@ export const AuthProvider = ({ children, initialUser = null }) => {
       const { toast } = useToast();
   const [user, setUser] = useState(initialUser ? normalizeUser(initialUser) : null);
   const [loading, setLoading] = useState(!initialUser); // si viene initialUser ya estamos listos
+  useEffect(() => {
+    const endSession = () => setUser(null);
+    window.addEventListener('labg40:session-ended', endSession);
+    return () => window.removeEventListener('labg40:session-ended', endSession);
+  }, []);
+
 
     const loadCurrentUser = useCallback(async () => {
         if (!getToken()) { setUser(null); return; }
@@ -111,7 +117,7 @@ export const AuthProvider = ({ children, initialUser = null }) => {
     const signIn = useCallback(async (email, password) => {
         setLoading(true);
         try {
-          const { user: loggedUser } = await apiClient.auth.login({ email, password });
+          const { user: loggedUser } = await apiClient.auth.login({ email, password, ...(new URLSearchParams(window.location.search).get('tenant') ? { tenant: new URLSearchParams(window.location.search).get('tenant') } : {}) });
           toast({ title: 'Bienvenido', description: 'Has iniciado sesión.' });
       const norm = normalizeUser(loggedUser);
       setUser(norm);

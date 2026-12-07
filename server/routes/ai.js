@@ -30,27 +30,7 @@ function setCache(key, data){
   }
 }
 
-// --- API Key helper: primero DB (lab_configuration.integrations_settings), luego variable de entorno ---
-async function getApiKey(){
-  // Intentar cache simple en memoria para evitar query por cada poll
-  if (!getApiKey._cache || (Date.now() - getApiKey._cache.ts > 5*60*1000)) { // refresh cada 5 min
-    let key = null; let source = 'none';
-    try {
-      // Carga perezosa de pool para evitar dependencias circulares en tests
-      const { pool } = require('../db');
-      const { rows } = await pool.query("SELECT COALESCE(integrations_settings->>'openaiApiKey', integrations_settings->>'openAIKey') AS key FROM lab_configuration ORDER BY created_at ASC LIMIT 1");
-      key = rows[0]?.key?.trim() || null;
-      if (key) source = 'db';
-    } catch(e){ /* ignore db errors */ }
-    if (!key && process.env.OPENAI_API_KEY) { key = process.env.OPENAI_API_KEY.trim(); if (key) source = 'env'; }
-    getApiKey._cache = { value: key || null, source, ts: Date.now() };
-    if (process.env.AI_DEBUG) {
-      const masked = key ? (key.length>10 ? key.slice(0,4)+'***'+key.slice(-4) : '***') : 'null';
-      console.log('[AI][getApiKey] fuente=', source, 'keyPresent=', !!key, 'preview=', masked);
-    }
-  }
-  return getApiKey._cache.value;
-}
+const { resolveProvider, requireProvider, chatCompletion } = require('../services/aiProvider');
 
 // --- Prompt para generación de estudio ---
 function buildPrompt(studyName){
@@ -75,7 +55,7 @@ function buildPrompt(studyName){
 // (Schemas validados vía módulo importado)
 
 // --- Enriquecimiento y cobertura de rangos ---
-function ensureCoverage(parsed, studyName){
+function ensureCoverage(parsed, studyName, provider){
   const SEG = [ [0,1],[1,2],[2,12],[12,18],[18,65],[65,120] ];
   if (!parsed || typeof parsed !== 'object') return { parameters:[], ai_meta:{ source:'invalid', ts:new Date().toISOString() } };
   if (!Array.isArray(parsed.parameters)) parsed.parameters=[];
@@ -215,24 +195,15 @@ function ensureCoverage(parsed, studyName){
     if (typeof p.unit !== 'string') p.unit='';
   });
 
-  const meta = { source:'openai', model:'gpt-4o-mini', study:studyName, ts:new Date().toISOString() };
+  const meta = { source:provider?.id || 'templates', model:provider?.model, study:studyName, ts:new Date().toISOString() };
   if (appliedTemplates.length) meta.overrides = { templates: appliedTemplates };
   return { ...parsed, ai_meta: meta };
 }
 
-async function generateStudyDetails(studyName){
-  const key = await getApiKey();
-  if (!key) throw Object.assign(new Error('OpenAI API key no configurada.'), { code:'OPENAI_MISSING_KEY' });
+async function generateStudyDetails(studyName, req){
+  const provider = requireProvider(await resolveProvider(req));
   const prompt = buildPrompt(studyName);
-  async function call(body){
-    const r = await fetch('https://api.openai.com/v1/chat/completions', {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${key}` },
-      body: JSON.stringify(body)
-    });
-    if (!r.ok){ const txt = await r.text(); throw Object.assign(new Error('Fallo OpenAI'), { code:'OPENAI_CALL_FAILED', details: txt.slice(0,400) }); }
-    return r.json();
-  }
+  const call = body => chatCompletion(provider, body);
   let raw=''; let parsed=null;
   for (let attempt=0; attempt<3 && !parsed; attempt++){
     const userContent = attempt===0? prompt : 'Repite SOLO JSON válido. Intento previo inválido';
@@ -242,23 +213,23 @@ async function generateStudyDetails(studyName){
   raw = (msgContent||'').replace(/```[a-zA-Z]*\n?/g,'').replace(/```/g,'').trim();
   try { parsed = JSON.parse(raw); } catch(e){ try { parsed = JSON5.parse(raw); } catch(_e){ /* intento json5 falló */ } }
   }
-  if (!parsed) throw Object.assign(new Error('OPENAI_BAD_JSON'), { code:'OPENAI_BAD_JSON', raw: raw.slice(0,400) });
+  if (!parsed) throw Object.assign(new Error('AI_BAD_JSON'), { code:'AI_BAD_JSON', raw: raw.slice(0,400) });
   if (!Array.isArray(parsed.parameters)) parsed.parameters=[];
   const valid = validateStudy(parsed);
   if (!valid) parsed.parameters = parsed.parameters.filter(p=> p && p.name);
-  return ensureCoverage(parsed, studyName);
+  return ensureCoverage(parsed, studyName, provider);
 }
 
 router.post('/generate-study-details', requireAuth, requirePermission('studies','create'), async (req,res,next)=>{
   try {
     const { studyName } = req.body || {};
     if (!studyName || typeof studyName !== 'string') return res.status(400).json({ error:'studyName requerido' });
-    const result = await generateStudyDetails(studyName);
+    const result = await generateStudyDetails(studyName, req);
     res.json(result);
   } catch(err){
-    if (err.code === 'OPENAI_MISSING_KEY') return res.status(400).json({ error: err.message, code: err.code });
-    if (err.code === 'OPENAI_CALL_FAILED') return res.status(502).json({ error: err.message, code: err.code, details: err.details });
-    if (err.code === 'OPENAI_BAD_JSON') return res.status(500).json({ error: err.message, code: err.code, raw: err.raw });
+    if (err.code === 'AI_MISSING_KEY') return res.status(400).json({ error: err.message, code: err.code });
+    if (err.code === 'AI_API_FAIL') return res.status(502).json({ error: err.message, code: err.code, details: err.details });
+    if (err.code === 'AI_BAD_JSON') return res.status(500).json({ error: err.message, code: err.code, raw: err.raw });
     next(err);
   }
 });
@@ -271,7 +242,7 @@ router.post('/generate-study-details/async', requireAuth, requirePermission('stu
   aiJobs.set(jobId, job);
   setImmediate(async ()=>{
     function update(p,m){ job.progress=p; job.message=m; job.updatedAt=Date.now(); if (p>=100) job.status='done'; }
-    try { job.status='working'; update(10,'generando'); const resu = await generateStudyDetails(studyName); job.result=resu; update(100,'Completado'); }
+    try { job.status='working'; update(10,'generando'); const resu = await generateStudyDetails(studyName, req); job.result=resu; update(100,'Completado'); }
     catch(e){ job.status='error'; job.error={ message:e.message, code:e.code, details:e.details }; }
   });
   res.json({ jobId });
@@ -285,6 +256,7 @@ function buildRecommendationsPrompt(patientInfo, results){
     '{ "summary": string, "outOfRangeRecommendations": [ { "parameterName": string, "result": string|number, "status": string, "explanation": string, "recommendations": [string] } ], "inRangeComments": [ { "parameterName": string, "comment": string } ], "finalDisclaimer": string }',
     'Reglas:',
     '- status puede ser bajo|alto|normal|invalido-alfanumerico|no-evaluable.',
+    '- summary: máximo 600 caracteres. Agrupa los resultados normales y prioriza los hallazgos relevantes.',
     '- Explicaciones concisas (<180 chars).',
     '- recommendations: máximo 3 bullets accionables de seguimiento o correlación clínica, no prescribir fármacos.',
     '- finalDisclaimer menciona que no reemplaza juicio clínico.',
@@ -293,24 +265,15 @@ function buildRecommendationsPrompt(patientInfo, results){
   ].join('\n');
 }
 
-async function callChatJson(model, key, prompt){
-  const r = await fetch('https://api.openai.com/v1/chat/completions', {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${key}` },
-    body: JSON.stringify({
-      model,
-      messages:[ { role:'system', content:'Asistente de laboratorio clínico. Sólo JSON válido.'}, { role:'user', content: prompt } ],
-      temperature:0.3,
-      response_format:{ type:'json_object' },
-      max_tokens:1200
-    })
-  });
-  if (!r.ok){ const txt = await r.text(); throw Object.assign(new Error('AI_API_FAIL'), { code:'AI_API_FAIL', details: txt.slice(0,400) }); }
-  const data = await r.json();
-  const msg = data?.choices?.[0]?.message?.content?.trim() || '{}';
-  let parsed=null; try { parsed = JSON.parse(msg); } catch(e){ try { parsed=JSON5.parse(msg); } catch(_){} }
-  if (!parsed || typeof parsed!=='object') throw Object.assign(new Error('AI_BAD_JSON'), { code:'AI_BAD_JSON', raw: msg.slice(0,400) });
-  return parsed;
+const { parseRecommendationResponse } = require('../services/aiRecommendationResponse');
+async function callChatJson(model, provider, prompt){
+  // Same input and one provider call; allow enough output for a multi-study report.
+  const data = await chatCompletion(provider, {
+    model,
+    messages:[ { role:'system', content:'Asistente de laboratorio clínico. Sólo JSON válido.'}, { role:'user', content: prompt } ],
+    temperature:0.3, response_format:{ type:'json_object' }, max_tokens:8192
+  }, 55000);
+  return parseRecommendationResponse(data);
 }
 
 router.post('/recommendations', requireAuth, requirePermission('orders','enter_results'), async (req,res,next)=>{
@@ -318,8 +281,7 @@ router.post('/recommendations', requireAuth, requirePermission('orders','enter_r
   try {
     const { patientInfo, results } = req.body || {};
     if (!Array.isArray(results) || results.length===0) return res.status(400).json({ error:'SIN_RESULTADOS_VALIDOS' });
-    const key = await getApiKey();
-    if (!key) return res.status(400).json({ error:'API_KEY_FALTANTE', code:'NO_KEY' });
+    const provider = requireProvider(await resolveProvider(req));
     // Sanitizar resultados (limitar tamaño, remover PHI)
     const safeResults = results.slice(0,100).map(r=>({
       parameterName: String(r.parameterName||'').slice(0,60),
@@ -331,8 +293,8 @@ router.post('/recommendations', requireAuth, requirePermission('orders','enter_r
     // Canonicalize order for stable hash
     safeResults.sort((a,b)=> a.parameterName.localeCompare(b.parameterName));
     const safePatient = { age: Number.isFinite(patientInfo?.age) ? patientInfo.age : null, sex: patientInfo?.sex || null };
-    const model = process.env.AI_RECOMMENDATIONS_MODEL || 'gpt-4o-mini';
-    const cacheKey = crypto.createHash('sha256').update(JSON.stringify({ model, safePatient, safeResults })).digest('hex');
+    const model = provider.id === 'openai' ? (process.env.AI_RECOMMENDATIONS_MODEL || provider.model) : provider.model;
+    const cacheKey = crypto.createHash('sha256').update(JSON.stringify({ tenant: req.auth?.tenant_id || req.user?.tenant_id || req.tenantPool?.options?.database || 'default', provider: provider.id, model, safePatient, safeResults })).digest('hex');
     const cached = getCache(cacheKey);
     if (cached) {
       const latency = Date.now()-t0;
@@ -340,7 +302,7 @@ router.post('/recommendations', requireAuth, requirePermission('orders','enter_r
       return res.json({ ...cached, cached: true });
     }
     const prompt = buildRecommendationsPrompt(patientInfo||{}, safeResults);
-    const raw = await callChatJson(model, key, prompt);
+    const raw = await callChatJson(model, provider, prompt);
     // Normalizar estructura
     const out = {
       summary: String(raw.summary||'Resumen no disponible').slice(0,600),
@@ -357,6 +319,7 @@ router.post('/recommendations', requireAuth, requirePermission('orders','enter_r
       })) : [],
       finalDisclaimer: String(raw.finalDisclaimer || 'La información no sustituye la valoración clínica profesional.').slice(0,300),
       model,
+      provider: provider.id,
       generatedAt: new Date().toISOString(),
       token: crypto.randomUUID()
     };
@@ -365,14 +328,13 @@ router.post('/recommendations', requireAuth, requirePermission('orders','enter_r
     if (process.env.AI_DEBUG) console.log('[AI][recs]', { count: safeResults.length, latencyMs: latency });
     res.json(out);
   } catch(e){
-    if (process.env.AI_DEBUG) console.error('[AI][recs][ERR]', e.code || e.message, e.details || e.raw || '');
-    if (e.code === 'AI_API_FAIL') return res.status(502).json({ error:e.code, details:e.details });
-    if (e.code === 'AI_BAD_JSON') return res.status(500).json({ error:e.code, raw:e.raw });
+    if (process.env.AI_DEBUG) console.error('[AI][recs][ERR]', e.code || 'AI_RECOMMENDATIONS_ERROR');
+    if (e.status) return res.status(e.status).json({ error:e.message, code:e.code });
     next(e);
   }
 });
 
-// === Endpoint de parámetro individual (usa OpenAI si hay API key válida; fallback stub) ===
+// === Endpoint de parámetro individual (proveedor configurado o plantillas locales) ===
 router.post('/generate-parameter/async', requireAuth, requirePermission('studies','create'), async (req,res)=>{
   const { studyName, desiredParameterName, prompt } = req.body || {};
   if (!studyName || typeof studyName !== 'string') return res.status(400).json({ error:'studyName requerido' });
@@ -491,9 +453,9 @@ router.post('/generate-parameter/async', requireAuth, requirePermission('studies
     }
     try {
       job.status='working'; update(5,'Inicializando');
-      const apiKey = await getApiKey();
+      const provider = await resolveProvider(req);
       const testEnv = process.env.NODE_ENV === 'test';
-      const forceStub = !apiKey || process.env.AI_PARAM_FORCE_STUB === '1' || (testEnv && process.env.AI_PARAM_ALLOW_OPENAI !== '1');
+      const forceStub = process.env.AI_PARAM_FORCE_STUB === '1' || (testEnv && process.env.AI_PARAM_ALLOW_OPENAI !== '1');
       if (forceStub){
         // Reutiliza lógica stub
         update(15,'Modo stub');
@@ -503,27 +465,16 @@ router.post('/generate-parameter/async', requireAuth, requirePermission('studies
         return;
       }
 
+      requireProvider(provider);
       update(12,'Preparando prompt');
       const systemMsg = 'Asistente de laboratorio clínico. Responde únicamente con JSON válido conforme al esquema indicado.';
       const userPrompt = prompt || buildSingleParameterPrompt();
-      update(20,'Llamando OpenAI');
-      const r = await fetch('https://api.openai.com/v1/chat/completions', {
-        method:'POST',
-        headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model:'gpt-4o-mini',
-            messages:[ { role:'system', content: systemMsg }, { role:'user', content: userPrompt } ],
-            temperature:0.3,
-            max_tokens: 1200,
-            response_format:{ type:'json_object' }
-        })
+      update(20,`Consultando ${provider.label}`);
+      const data = await chatCompletion(provider, {
+        messages:[ { role:'system', content: systemMsg }, { role:'user', content: userPrompt } ],
+        temperature:0.3, max_tokens:1200, response_format:{ type:'json_object' }
       });
-      if (!r.ok){
-        const txt = await r.text();
-        throw Object.assign(new Error('Fallo OpenAI'), { code:'OPENAI_CALL_FAILED', details: txt.slice(0,400) });
-      }
       update(40,'Procesando respuesta');
-      const data = await r.json();
   const firstChoice2 = data && data.choices && Array.isArray(data.choices) && data.choices.length>0 ? data.choices[0] : null;
   let raw = (firstChoice2 && firstChoice2.message ? firstChoice2.message.content : '').replace(/```[a-zA-Z]*\n?/g,'').replace(/```/g,'').trim();
       // Heurísticos simples de extracción
@@ -539,7 +490,7 @@ router.post('/generate-parameter/async', requireAuth, requirePermission('studies
         try { parsed = require('json5').parse(raw); salvaged=true; strategy='json5'; }
         catch(_){ /* intento json5 fallido */ }
       }
-      if (!parsed || typeof parsed !== 'object') throw Object.assign(new Error('OPENAI_BAD_JSON'), { code:'OPENAI_BAD_JSON', raw: raw.slice(0,400) });
+      if (!parsed || typeof parsed !== 'object') throw Object.assign(new Error('AI_BAD_JSON'), { code:'AI_BAD_JSON', raw: raw.slice(0,400) });
       // El modelo puede devolver envuelto { parameter: {...} } o directamente el objeto
       let param = parsed.parameter || parsed;
       // Normalizaciones mínimas para pasar schema backend (valorReferencia esperado)
@@ -594,11 +545,11 @@ router.post('/generate-parameter/async', requireAuth, requirePermission('studies
         text_value: v.textoLibre || v.textoPermitido || null,
         notes: v.notas || ''
       }));
-      job.result = { parameter: { name: param.name, unit: param.unit, decimal_places: param.decimal_places, reference_ranges, notes: 'Generado con OpenAI'+(salvaged?` (salvaged:${strategy})`:'') } };
+      job.result = { parameter: { name: param.name, unit: param.unit, decimal_places: param.decimal_places, reference_ranges, notes: `Generado con ${provider.label}`+(salvaged?` (salvaged:${strategy})`:'') } };
       update(100,'Completado');
     } catch(e){
       // Fallback automático a stub salvo que exista flag que fuerce error estricto
-      const strict = process.env.AI_PARAM_STRICT_ERROR === '1';
+      const strict = process.env.AI_PARAM_STRICT_ERROR === '1' || process.env.AI_PARAM_ALLOW_OPENAI === '1' || process.env.NODE_ENV !== 'test';
       if (!strict){
         update(80,'Fallback stub tras error');
         job.result = buildStub();

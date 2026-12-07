@@ -7,10 +7,10 @@ const DeleteStudyDialog = ({ isOpen, onOpenChange, studyToDelete, onConfirmDelet
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="bg-slate-50 dark:bg-slate-900">
+      <AlertDialogContent className="lab-experience lab-study-dialog lab-panel bg-card">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-red-600 dark:text-red-400">¿Estás seguro?</AlertDialogTitle>
-          <AlertDialogDescription className="text-slate-600 dark:text-slate-400">
+          <AlertDialogTitle className="text-destructive">¿Estás seguro?</AlertDialogTitle>
+          <AlertDialogDescription className="text-muted-foreground">
             Esta acción no se puede deshacer. Esto eliminará permanentemente el estudio <span className="font-semibold">{studyToDelete.name}</span> y todos sus parámetros asociados.
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -27,7 +27,7 @@ const DeleteStudyDialog = ({ isOpen, onOpenChange, studyToDelete, onConfirmDelet
             tabIndex={0}
             onClick={async (e)=>{ e.stopPropagation(); if (isSubmitting) { console.debug('[DeleteStudyDialog] blocked isSubmitting'); return; } console.debug('[DeleteStudyDialog] delete click', { id: studyToDelete?.id }); try { await onConfirmDelete?.(); } catch(err){ console.error('[DeleteStudyDialog] onConfirmDelete error', err); } }}
             disabled={isSubmitting}
-            className="bg-red-500 hover:bg-red-600 text-white"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Eliminar

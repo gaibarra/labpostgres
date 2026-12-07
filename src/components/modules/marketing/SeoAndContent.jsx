@@ -1,5 +1,9 @@
+import DraftAssistant from './shared/DraftAssistant';
+import { SectionHero } from '@/components/ui/section-hero';
+import { Link } from 'react-router-dom';
+import '@/styles/marketing.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion } from 'framer-motion';
-import { SearchCheck, PlusCircle, Edit3, Globe, Type, TrendingUp, BarChartHorizontalBig, Activity, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { PlusCircle, Edit3, Globe, Type, TrendingUp, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { logAuditEvent } from '@/lib/auditUtils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -44,8 +48,6 @@ const SeoAndContent = () => {
   
   const [searchTerm, setSearchTerm] = useState('');
   const [pageAnalysisUrl, setPageAnalysisUrl] = useState('');
-  const [pageAnalysisResult, setPageAnalysisResult] = useState(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -141,37 +143,6 @@ const SeoAndContent = () => {
     setIsContentFormOpen(true);
   };
 
-  const handleAnalyzePage = () => {
-    if (!pageAnalysisUrl || !pageAnalysisUrl.startsWith('http')) {
-      toast({ title: "Error", description: "Por favor, ingresa una URL válida (ej: https://ejemplo.com).", variant: "destructive" });
-      return;
-    }
-    setIsAnalyzing(true);
-    setPageAnalysisResult(null);
-    logAuditEvent('Marketing:AnalisisPaginaIniciado', { url: pageAnalysisUrl });
-    setTimeout(() => {
-      setPageAnalysisResult({
-        url: pageAnalysisUrl,
-        seoScore: Math.floor(Math.random() * 40) + 60, 
-        readabilityScore: Math.floor(Math.random() * 30) + 70,
-        performanceScore: Math.floor(Math.random() * 50) + 50,
-        keywordsFound: Math.floor(Math.random() * 10) + 5,
-        wordCount: Math.floor(Math.random() * 1000) + 300,
-        mobileFriendly: Math.random() > 0.2,
-        hasSitemap: Math.random() > 0.3,
-        hasRobotsTxt: Math.random() > 0.1,
-        recommendations: [
-          "Optimizar imágenes para reducir tiempo de carga.",
-          "Mejorar la densidad de la palabra clave principal.",
-          "Añadir enlaces internos a contenido relevante.",
-          "Considerar añadir un video explicativo.",
-          "Revisar meta descripción para mayor CTR."
-        ].sort(() => 0.5 - Math.random()).slice(0,3) 
-      });
-      setIsAnalyzing(false);
-      toast({ title: "Análisis Completado", description: `Análisis simulado para ${pageAnalysisUrl} finalizado.` });
-    }, 2500);
-  };
 
   const filteredKeywords = keywords.filter(k => k.keyword.toLowerCase().includes(searchTerm.toLowerCase()) || k.target_url.toLowerCase().includes(searchTerm.toLowerCase()));
   const filteredWebContent = webContent.filter(c => c.title.toLowerCase().includes(searchTerm.toLowerCase()) || (c.category && c.category.toLowerCase().includes(searchTerm.toLowerCase())) || (c.tags && c.tags.toLowerCase().includes(searchTerm.toLowerCase())));
@@ -187,14 +158,14 @@ const SeoAndContent = () => {
             </div>
             <ScrollArea className="h-[400px] rounded-md border border-theme-powder dark:border-theme-davy">
               <Table>
-                <TableHeader><TableRow><TableHead>Keyword</TableHead><TableHead>URL Objetivo</TableHead><TableHead>Vol. (Sim.)</TableHead><TableHead>Dif. (Sim.)</TableHead><TableHead>Pos. (Sim.)</TableHead><TableHead className="text-right">Acciones</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Keyword</TableHead><TableHead>URL Objetivo</TableHead><TableHead>Vol. (registro manual)</TableHead><TableHead>Dif. (registro manual)</TableHead><TableHead>Pos. (registro manual)</TableHead><TableHead className="text-right">Acciones</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {isLoading ? (
                     <TableRow><TableCell colSpan={6} className="text-center py-8"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
                   ) : filteredKeywords.length > 0 ? filteredKeywords.map(k => (
                     <TableRow key={k.id}>
                       <TableCell>{k.keyword}</TableCell><TableCell className="truncate max-w-xs"><a href={k.target_url} target="_blank" rel="noopener noreferrer" className="text-theme-celestial hover:underline">{k.target_url}</a></TableCell>
-                      <TableCell>{k.volume || 'N/A'}</TableCell><TableCell>{k.difficulty || 'N/A'}</TableCell><TableCell>{k.position || 'N/A'}</TableCell>
+                      <TableCell>{k.volume ?? 'Sin datos'}</TableCell><TableCell>{k.difficulty ?? 'Sin datos'}</TableCell><TableCell>{k.position ?? 'Sin datos'}</TableCell>
                       <TableCell className="text-right"><Button variant="outline" size="icon" onClick={() => openKeywordForm('edit', k)}><Edit3 className="h-4 w-4" /></Button></TableCell>
                     </TableRow>
                   )) : <TableRow><TableCell colSpan={6} className="text-center">No hay palabras clave.</TableCell></TableRow>}
@@ -204,33 +175,7 @@ const SeoAndContent = () => {
           </>
         );
       case 'pageAnalysis':
-        return (
-          <div className="space-y-6">
-            <div className="flex items-end gap-2">
-              <div className="flex-grow"><Label htmlFor="pageUrl">URL de la Página a Analizar</Label><Input id="pageUrl" value={pageAnalysisUrl} onChange={(e) => setPageAnalysisUrl(e.target.value)} placeholder="https://www.ejemplo.com/pagina-a-optimizar" className="bg-white dark:bg-theme-davy-dark/50 border-theme-powder dark:border-theme-davy"/></div>
-              <Button onClick={handleAnalyzePage} disabled={isAnalyzing} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white">
-                {isAnalyzing ? <Activity className="mr-2 h-4 w-4 animate-spin" /> : <BarChartHorizontalBig className="mr-2 h-4 w-4" />} Analizar Página
-              </Button>
-            </div>
-            {pageAnalysisResult && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-4 border rounded-lg bg-slate-50 dark:bg-theme-davy-dark/30 border-theme-powder dark:border-theme-davy space-y-3">
-                <h3 className="text-lg font-semibold text-theme-midnight dark:text-theme-powder">Resultados del Análisis para: <span className="text-theme-celestial">{pageAnalysisResult.url}</span></h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <Card><CardHeader><CardTitle className="text-sm">Puntuación SEO</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{pageAnalysisResult.seoScore}/100</CardContent></Card>
-                  <Card><CardHeader><CardTitle className="text-sm">Legibilidad</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{pageAnalysisResult.readabilityScore}/100</CardContent></Card>
-                  <Card><CardHeader><CardTitle className="text-sm">Rendimiento</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{pageAnalysisResult.performanceScore}/100</CardContent></Card>
-                </div>
-                <p><strong>Palabras Clave Encontradas (Simulado):</strong> {pageAnalysisResult.keywordsFound}</p>
-                <p><strong>Conteo de Palabras (Simulado):</strong> {pageAnalysisResult.wordCount}</p>
-                <p><strong>Adaptado a Móviles:</strong> {pageAnalysisResult.mobileFriendly ? <CheckCircle className="inline h-5 w-5 text-green-500"/> : <AlertCircle className="inline h-5 w-5 text-red-500"/>}</p>
-                <p><strong>Sitemap Detectado:</strong> {pageAnalysisResult.hasSitemap ? <CheckCircle className="inline h-5 w-5 text-green-500"/> : <AlertCircle className="inline h-5 w-5 text-red-500"/>}</p>
-                <p><strong>Robots.txt Detectado:</strong> {pageAnalysisResult.hasRobotsTxt ? <CheckCircle className="inline h-5 w-5 text-green-500"/> : <AlertCircle className="inline h-5 w-5 text-red-500"/>}</p>
-                <h4 className="font-semibold">Recomendaciones (Simuladas):</h4>
-                <ul className="list-disc list-inside text-sm">{pageAnalysisResult.recommendations.map((rec, i) => <li key={i}>{rec}</li>)}</ul>
-              </motion.div>
-            )}
-          </div>
-        );
+        return <div className="lab-panel p-5 space-y-4"><h2 className="font-semibold">Verificación del sitio público</h2><p className="text-sm text-muted-foreground">Consulta mediciones reales en las herramientas de Google. No se asignan puntuaciones sin analizar el sitio.</p><div><Label htmlFor="pageUrl">URL pública del laboratorio</Label><Input id="pageUrl" type="url" value={pageAnalysisUrl} onChange={e=>setPageAnalysisUrl(e.target.value)} placeholder="https://laboratorio.example"/></div><div className="flex flex-wrap gap-3"><Button asChild variant="outline"><a target="_blank" rel="noopener noreferrer" href={`https://pagespeed.web.dev/analysis?url=${encodeURIComponent(pageAnalysisUrl)}`}>Abrir PageSpeed Insights</a></Button><Button asChild variant="outline"><a target="_blank" rel="noopener noreferrer" href="https://search.google.com/search-console">Abrir Search Console</a></Button><Button asChild variant="outline"><a target="_blank" rel="noopener noreferrer" href="https://business.google.com/">Perfil de Empresa en Google</a></Button></div><p className="text-sm">Prioriza horarios y ubicación correctos, servicios y preparación claros, páginas rápidas en móvil y contenido con autor, fuentes y fecha de revisión.</p></div>;
       case 'contentManager':
         return (
           <>
@@ -266,41 +211,13 @@ const SeoAndContent = () => {
   const hasWebsite = !!(labWebsite && labWebsite.length > 5);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="space-y-6">
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="lab-experience lab-tone-teal lab-page lab-marketing space-y-6">
+      <Button variant="ghost" asChild><Link to="/marketing">← Marketing y crecimiento</Link></Button>
       <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-theme-celestial/20 via-theme-powder/20 to-theme-periwinkle/20 dark:from-theme-celestial/30 dark:via-theme-powder/30 dark:to-theme-periwinkle/30 p-6">
-          <div className="flex items-center">
-            <SearchCheck className="h-10 w-10 mr-4 text-theme-celestial dark:text-theme-celestial-light" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-theme-midnight dark:text-theme-powder">SEO y Contenido Web</CardTitle>
-              <CardDescription className="text-theme-davy dark:text-theme-powder/80">Optimiza tu presencia online y gestiona tu contenido.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <SectionHero eyebrow="CRECIMIENTO DEL LABORATORIO" title="SEO y contenido local"><p className="lab-hero-description">Organiza las búsquedas relevantes, prepara contenido útil y verifica tu sitio con herramientas de medición.</p></SectionHero>
         <CardContent className="p-6">
-          {!hasWebsite && (
-            <div className="mb-6 border border-amber-400 dark:border-amber-500 rounded-md p-4 bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200">
-              <h3 className="font-semibold text-amber-700 dark:text-amber-300 mb-1">¿Aún no cuentas con Página Web?</h3>
-              <p className="text-sm mb-2">
-                Para aprovechar al máximo esta sección (análisis SEO, planeación de contenidos y optimización), necesitas un sitio web activo del laboratorio. 
-                Podemos ayudarte a crear uno profesional y listo para posicionamiento.
-              </p>
-              <p className="text-sm mb-2">
-                Contacta al creador de esta plataforma:
-              </p>
-              <ul className="text-sm list-disc list-inside mb-3 space-y-1">
-                <li><strong>C.P. Gonzalo Arturo Ibarra Mendoza</strong></li>
-                <li>Email: <a className="underline" href="mailto:proyectoG40@gmail.com">proyectoG40@gmail.com</a></li>
-                <li>Tel / WhatsApp: <a className="underline" href="tel:+526535388499">+52 653 538 8499</a></li>
-              </ul>
-              <p className="text-xs opacity-80 mb-3">Una vez que tengas el sitio, agrega la URL en Administración &gt; Información del Laboratorio para habilitar análisis contextual.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => toast({ title: 'Agregar URL', description: 'Ve a Administración > Información del Laboratorio y llena el campo Sitio Web.' })}>Agregar URL ahora</Button>
-                <Button size="sm" onClick={() => window.open('mailto:proyectoG40@gmail.com?subject=Solicitud%20Sitio%20Web%20Laboratorio', '_blank')} className="bg-gradient-to-r from-theme-celestial to-theme-midnight text-white">Solicitar Sitio Web</Button>
-              </div>
-            </div>
-          )}
-          <Tabs value={activeTab} onValueChange={(newTab) => { setActiveTab(newTab); setSearchTerm(''); setPageAnalysisResult(null); }} className="w-full">
+          {!hasWebsite && <div className="lab-panel mb-6 p-4 space-y-2"><h2 className="font-semibold">Registra el sitio del laboratorio</h2><p className="text-sm text-muted-foreground">Agrega la dirección de tu sitio para organizar su contenido y sus mediciones. Puedes preparar los artículos mientras tanto.</p><Button asChild variant="outline"><Link to="/administration/general-settings">Configurar sitio web</Link></Button></div>}
+          <Tabs value={activeTab} onValueChange={(newTab) => { setActiveTab(newTab); setSearchTerm('');  }} className="w-full">
             <TabsList className="grid w-full grid-cols-3 mb-6">
               <TabsTrigger value="keywords" className="flex items-center gap-2"><TrendingUp className="h-4 w-4"/>Palabras Clave</TabsTrigger>
               <TabsTrigger value="pageAnalysis" className="flex items-center gap-2"><Globe className="h-4 w-4"/>Análisis de Páginas</TabsTrigger>
@@ -314,20 +231,20 @@ const SeoAndContent = () => {
       </Card>
 
       <Dialog open={isKeywordFormOpen} onOpenChange={(isOpen) => { setIsKeywordFormOpen(isOpen); if (!isOpen) setCurrentKeyword(initialKeywordForm); }}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{keywordFormMode === 'new' ? 'Añadir Palabra Clave' : 'Editar Palabra Clave'}</DialogTitle>
             <DialogDescription className="sr-only">
-              Formulario para {keywordFormMode === 'new' ? 'añadir una nueva' : 'editar una'} palabra clave incluyendo URL objetivo, métricas simuladas y notas.
+              Formulario para {keywordFormMode === 'new' ? 'añadir una nueva' : 'editar una'} palabra clave incluyendo URL objetivo, mediciones capturadas manualmente y notas.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div><Label htmlFor="kwKeyword">Palabra Clave</Label><Input id="kwKeyword" value={currentKeyword.keyword} onChange={(e) => setCurrentKeyword({...currentKeyword, keyword: e.target.value})} /></div>
             <div><Label htmlFor="kwTargetUrl">URL Objetivo</Label><Input id="kwTargetUrl" value={currentKeyword.target_url} onChange={(e) => setCurrentKeyword({...currentKeyword, target_url: e.target.value})} placeholder="https://ejemplo.com/servicio"/></div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div><Label htmlFor="kwVolume">Volumen (Sim.)</Label><Input id="kwVolume" value={currentKeyword.volume} onChange={(e) => setCurrentKeyword({...currentKeyword, volume: e.target.value})} placeholder="Ej: 1500"/></div>
-              <div><Label htmlFor="kwDifficulty">Dificultad (Sim.)</Label><Input id="kwDifficulty" value={currentKeyword.difficulty} onChange={(e) => setCurrentKeyword({...currentKeyword, difficulty: e.target.value})} placeholder="Ej: 65"/></div>
-              <div><Label htmlFor="kwPosition">Posición (Sim.)</Label><Input id="kwPosition" value={currentKeyword.position} onChange={(e) => setCurrentKeyword({...currentKeyword, position: e.target.value})} placeholder="Ej: 3"/></div>
+              <div><Label htmlFor="kwVolume">Volumen (registro manual)</Label><Input id="kwVolume" value={currentKeyword.volume} onChange={(e) => setCurrentKeyword({...currentKeyword, volume: e.target.value})} placeholder="Ej: 1500"/></div>
+              <div><Label htmlFor="kwDifficulty">Dificultad (registro manual)</Label><Input id="kwDifficulty" value={currentKeyword.difficulty} onChange={(e) => setCurrentKeyword({...currentKeyword, difficulty: e.target.value})} placeholder="Ej: 65"/></div>
+              <div><Label htmlFor="kwPosition">Posición (registro manual)</Label><Input id="kwPosition" value={currentKeyword.position} onChange={(e) => setCurrentKeyword({...currentKeyword, position: e.target.value})} placeholder="Ej: 3"/></div>
             </div>
             <div><Label htmlFor="kwNotes">Notas</Label><Textarea id="kwNotes" value={currentKeyword.notes} onChange={(e) => setCurrentKeyword({...currentKeyword, notes: e.target.value})} placeholder="Notas adicionales sobre esta keyword..."/></div>
           </div>
@@ -336,7 +253,7 @@ const SeoAndContent = () => {
       </Dialog>
 
       <Dialog open={isContentFormOpen} onOpenChange={(isOpen) => { setIsContentFormOpen(isOpen); if (!isOpen) setCurrentContentItem(initialContentForm); }}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh]">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-3xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle>{contentFormMode === 'new' ? 'Nuevo Artículo/Contenido' : 'Editar Artículo/Contenido'}</DialogTitle>
             <DialogDescription className="sr-only">
@@ -362,7 +279,7 @@ const SeoAndContent = () => {
                 />
               </div>
               <div><Label htmlFor="contentTags">Etiquetas (separadas por coma)</Label><Input id="contentTags" value={currentContentItem.tags} onChange={(e) => setCurrentContentItem({...currentContentItem, tags: e.target.value})} placeholder="salud, bienestar, análisis"/></div>
-              <div><Label htmlFor="contentBody">Contenido</Label><Textarea id="contentBody" value={currentContentItem.content} onChange={(e) => setCurrentContentItem({...currentContentItem, content: e.target.value})} rows={12} placeholder="Escribe aquí el contenido del artículo..."/></div>
+              <div className="lab-panel p-4 space-y-3"><h3 className="font-semibold">Ficha editorial y SEO local</h3><div className="grid sm:grid-cols-2 gap-3">{[['keyword','Búsqueda principal'],['city','Ciudad o zona'],['intent','Necesidad del lector'],['meta_title','Título para buscadores'],['meta_description','Descripción para buscadores'],['cta','Próximo paso para el lector'],['reviewer','Responsable de revisión'],['sources','Fuentes consultadas']].map(([key,label])=><div key={key}><Label htmlFor={`seo-${key}`}>{label}</Label><Input id={`seo-${key}`} value={currentContentItem.seo_brief?.[key]||''} onChange={e=>setCurrentContentItem({...currentContentItem,seo_brief:{...currentContentItem.seo_brief,[key]:e.target.value}})}/></div>)}</div><p className="text-xs text-muted-foreground">Al publicar en tu sitio, aplica estos datos y verifica la versión móvil. Esta ficha prepara el contenido; no modifica tu sitio web.</p></div><DraftAssistant channel="artículo web con SEO local" context={currentContentItem.title} onApply={content=>setCurrentContentItem({...currentContentItem,content})}/><div><Label htmlFor="contentBody">Contenido</Label><Textarea id="contentBody" value={currentContentItem.content} onChange={(e) => setCurrentContentItem({...currentContentItem, content: e.target.value})} rows={12} placeholder="Escribe aquí el contenido del artículo..."/></div>
               <div>
                 <Label htmlFor="contentStatus">Estado</Label>
                 <SearchableSelect

@@ -77,10 +77,10 @@ const StudyPriceAssignmentModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md bg-slate-50 dark:bg-slate-900">
+      <DialogContent className="lab-experience lab-study-dialog lab-panel sm:max-w-md bg-card">
         <DialogHeader>
-          <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center">
-            <Tag className="h-6 w-6 mr-2 text-sky-500" />
+          <DialogTitle className="text-primary flex items-center">
+            <Tag className="h-6 w-6 mr-2 text-primary" />
             Asignar Precios para Estudio
           </DialogTitle>
           <DialogDescription>
@@ -93,9 +93,10 @@ const StudyPriceAssignmentModal = ({
             <Input
               type="search"
               placeholder="Buscar referente..."
+              aria-label="Buscar referente para asignar precio"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8 bg-white/80 dark:bg-slate-800/80"
+              className="pl-8 bg-background"
             />
         </div>
 
@@ -103,12 +104,13 @@ const StudyPriceAssignmentModal = ({
           <div className="space-y-4">
             {filteredReferrers.length > 0 ? (
               filteredReferrers.map(referrer => (
-                <div key={referrer.id} className="flex items-center justify-between">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">{referrer.name}</span>
+                <div key={referrer.id} className="lab-form-section flex flex-wrap items-center justify-between gap-3">
+                  <label htmlFor={`study-price-${referrer.id}`} className="min-w-0 break-words font-medium text-foreground">{referrer.name}</label>
                   <div className="flex items-center space-x-2">
                     <div className="relative">
                       <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
+                        id={`study-price-${referrer.id}`}
                         type="number"
                         step="0.01"
                         placeholder="Sin asignar"
@@ -122,7 +124,7 @@ const StudyPriceAssignmentModal = ({
                                 handleRemovePrice(referrer.id);
                             }
                         }}
-                        className="w-32 pl-7 bg-white/80 dark:bg-slate-800/80"
+                        className="w-32 pl-7 bg-background"
                         disabled={isActionDisabled}
                       />
                     </div>

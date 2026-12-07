@@ -17,7 +17,7 @@ import { HelpCircle, PlusCircle, Edit3, FileEdit, FileText, FileSpreadsheet, QrC
 const OrderHelpDialog = ({ open, onOpenChange }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[625px]">
+      <DialogContent className="lab-experience lab-order-dialog sm:max-w-[625px]">
         <DialogHeader>
           <DialogTitle className="flex items-center text-2xl">
             <HelpCircle className="mr-2 h-6 w-6 text-sky-600" />

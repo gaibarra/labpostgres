@@ -68,13 +68,13 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
               return;
             }
 
-            // Placeholder: call backend AI endpoint (to be implemented) or simulate
+            // Credentials and provider selection stay on the server.
             let data = null;
             try {
               data = await apiClient.post('/ai/recommendations', {
                 patientInfo: { age: patientAgeData.ageYears, sex: patient.sex },
                 results: resultsForAI
-              });
+              }, { timeoutMs: 65000 });
               setRecommendations(typeof data === 'string' ? JSON.parse(data) : data);
             } catch (_e) {
               if (import.meta.env.MODE !== 'production') {
@@ -218,9 +218,9 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
       return (
         <ErrorBoundary dialogStates={{ modal: 'AIRecommendationsModal', open: isOpen }}>
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="sm:max-w-3xl bg-slate-50 dark:bg-slate-900 max-h-[95vh]">
+          <DialogContent className="lab-experience lab-order-dialog sm:max-w-3xl bg-slate-50 dark:bg-slate-900 max-h-[95vh]">
             <DialogHeader>
-              <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center">
+              <DialogTitle className="text-primary flex items-center">
                 <Sparkles className="h-6 w-6 mr-2 text-sky-500" />
                 Asistente de Recomendaciones IA
               </DialogTitle>
@@ -238,7 +238,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                   variant="default"
                   onClick={handlePreview}
                   disabled={!recommendations || isLoading || isPreviewGenerating}
-                  className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700"
+                  className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
                   {isPreviewGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Printer className="mr-2 h-4 w-4" />}
                   {isPreviewGenerating ? 'Generando...' : 'Previsualizar e Imprimir'}

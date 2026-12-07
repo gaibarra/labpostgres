@@ -26,7 +26,7 @@ const PostFormDialog = ({
 }) => {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh]">
+      <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-2xl max-h-[90vh]">
         <DialogHeader>
           <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">
             {formMode === 'new' ? 'Nueva Publicación para Redes Sociales' : `Editar Publicación: ${currentPost.platform}`}

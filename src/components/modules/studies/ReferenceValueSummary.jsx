@@ -112,7 +112,7 @@ const ReferenceValueSummary = ({ values, decimalPlaces }) => {
   if (allPlaceholders) {
     return (
       <div className="flex flex-col gap-1 max-h-60 overflow-y-auto pr-1">
-        <span className="text-xs text-slate-600 dark:text-slate-400 font-mono whitespace-nowrap" title="Rangos aún no establecidos">(Ambos, 0-120 años): —</span>
+        <span className="text-xs text-muted-foreground font-mono whitespace-nowrap" title="Rangos aún no establecidos">(Ambos, 0-120 años): —</span>
       </div>
     );
   }
@@ -177,7 +177,7 @@ const ReferenceValueSummary = ({ values, decimalPlaces }) => {
         return (
           <span
             key={idx}
-            className="text-xs text-slate-600 dark:text-slate-400 font-mono whitespace-nowrap"
+            className="text-xs text-muted-foreground font-mono whitespace-nowrap"
             title={`Rango ${v.age_min??'?' }-${v.age_max??'?'} ${v.age_unit||'años'}`}
           >{line}</span>
         );

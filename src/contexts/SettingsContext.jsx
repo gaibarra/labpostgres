@@ -145,11 +145,12 @@ export const SettingsProvider = ({ children }) => {
 
     const mergedSettings = deepmerge(defaultSettings, frontendSettings);
     
-    mergedSettings.regionalSettings.timeZone = "America/Hermosillo";
+
 
   mergedSettings.id = dbData.id || mergedSettings.id || null;
     mergedSettings.created_at = dbData.created_at;
     mergedSettings.updated_at = dbData.updated_at;
+    mergedSettings.revision = dbData.revision;
     
     setSettings(mergedSettings);
     return mergedSettings;
@@ -256,7 +257,7 @@ export const SettingsProvider = ({ children }) => {
       }
     }
 
-    mergedLocalSettings.regionalSettings.timeZone = "America/Hermosillo";
+
 
     // Reflejar inmediatamente en UI el estado consolidado con secretos preservados
     setSettings(mergedLocalSettings);
@@ -309,10 +310,6 @@ export const SettingsProvider = ({ children }) => {
         // Devolver el estado ya consolidado (con secretos preservados) para evitar que la UI muestre vacío
         return mergedLocalSettings;
       }
-      console.log('[SettingsContext] PATCH /config - BEFORE', {
-        payloadKeys: Object.keys(payload),
-        integrations: payload.integrations ? { ...payload.integrations, openaiApiKeyPreview: payload.integrations.openaiApiKey ? payload.integrations.openaiApiKey.slice(0,8)+'...' : '' } : undefined
-      });
       // Enviar también como query param por robustez ante proxies intermedios
       const patchPath = wantsForceUnlock ? '/config?forceUnlock=1' : '/config';
   const data = await apiClient.patch(patchPath, payload);
@@ -350,6 +347,7 @@ export const SettingsProvider = ({ children }) => {
     isLoading: isLoading || !isInitialized,
     updateSettings,
     isInitialized,
+    refreshSettings:()=>fetchSettings(new AbortController()),
   };
 
   return (

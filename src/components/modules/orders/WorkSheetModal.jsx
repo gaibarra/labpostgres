@@ -1,3 +1,4 @@
+import { buildCompactWorksheetHtml, escapeWorksheetHtml as escapeHtml } from './report_utils/compactWorksheet';
 import React, { useMemo, useRef, useState } from 'react';
     import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
     import { Button } from '@/components/ui/button';
@@ -10,22 +11,23 @@ import React, { useMemo, useRef, useState } from 'react';
     import { Switch } from '@/components/ui/switch';
     import { Label } from '@/components/ui/label';
     import { cn } from '@/lib/utils';
+    import { useToast } from '@/components/ui/use-toast';
 
     import { useSettings } from '@/contexts/SettingsContext';
     const WorkSheetModal = ({ isOpen, onClose, order, studiesDetails, packagesDetails, patientDetails }) => {
       const componentRef = useRef();
+      const { toast } = useToast();
       const { settings } = useSettings();
       const { getStudiesAndParametersForOrder } = useOrderManagement();
       const { calculateAgeInUnits, getReferenceRangeText } = useEvaluationUtils();
       const [isCompactView, setIsCompactView] = useState(true);
 
       const handlePrintDirect = useReactToPrint({
-        content: () => componentRef.current,
+        contentRef: componentRef,
         documentTitle: `Hoja_de_Trabajo_${order?.folio || 'folio'}`,
       });
 
-      const previewWorksheet = () => {
-        try {
+      const buildWorksheetHtml = () => {
           const title = `Hoja_de_Trabajo_${order?.folio || 'folio'}`;
           // Build a compact, fixed header that repeats on every printed page
           // and highlights patient name and folio.
@@ -43,15 +45,15 @@ import React, { useMemo, useRef, useState } from 'react';
                 <div class='title'>Hoja de Trabajo</div>
               </div>
               <div class='row main-row'>
-                <div class='patient'><span class='lbl'>Paciente:</span> <span class='value patient-name'>${patient?.full_name || 'N/A'}</span></div>
-                <div class='folio'><span class='lbl'>Folio:</span> <span class='value folio-value'>${order?.folio || 'N/A'}</span></div>
+                <div class='patient'><span class='lbl'>Paciente:</span> <span class='value patient-name'>${escapeHtml(patient?.full_name || 'N/A')}</span></div>
+                <div class='folio'><span class='lbl'>Folio:</span> <span class='value folio-value'>${escapeHtml(order?.folio || 'N/A')}</span></div>
               </div>
               <div class='row meta-row'>
-                <div><span class='lbl small'>Edad:</span> <span class='value'>${ageText}</span></div>
-                <div><span class='lbl small'>Sexo:</span> <span class='value'>${patient?.sex || 'N/A'}</span></div>
-                <div><span class='lbl small'>Fecha de toma:</span> <span class='value'>${takeDateStr}</span></div>
-                <div><span class='lbl small'>Hora de toma:</span> <span class='value'>${takeTimeStr}</span></div>
-                <div><span class='lbl small'>Fecha de reporte:</span> <span class='value'>${reportDateStr}</span></div>
+                <div><span class='lbl small'>Edad:</span> <span class='value'>${escapeHtml(ageText)}</span></div>
+                <div><span class='lbl small'>Sexo:</span> <span class='value'>${escapeHtml(patient?.sex || 'N/A')}</span></div>
+                <div><span class='lbl small'>Fecha de toma:</span> <span class='value'>${escapeHtml(takeDateStr)}</span></div>
+                <div><span class='lbl small'>Hora de toma:</span> <span class='value'>${escapeHtml(takeTimeStr)}</span></div>
+                <div><span class='lbl small'>Fecha de reporte:</span> <span class='value'>${escapeHtml(reportDateStr)}</span></div>
                 <div><span class='lbl small'>Médico:</span> <span class='value'>N/A</span></div>
               </div>
             </div>`;
@@ -66,24 +68,25 @@ import React, { useMemo, useRef, useState } from 'react';
             if (group.type === 'package') {
               studyHtmlParts.push(`<div class='pkg-wrapper'>
                 <div class='pkg-band'>
-                  <span>PAQUETE: ${group.name}</span>
+                  <span>PAQUETE: ${escapeHtml(group.name)}</span>
                 </div>
                 ${group.studies.map(study => `<div class='study-box'>
-                  <h4>${study.name}</h4>
+                  <h4>${escapeHtml(study.name)}</h4>
                   ${renderParamsForPreview(study.parameters, isCompact, study.name, patientDetails, ageDataLocal)}
                 </div>`).join('')}
               </div>`);
             } else {
               const study = group;
               studyHtmlParts.push(`<div class='study-box'>
-                <h4>${study.name}</h4>
+                <h4>${escapeHtml(study.name)}</h4>
                 ${renderParamsForPreview(study.parameters, isCompact, study.name, patientDetails, ageDataLocal)}
               </div>`);
             }
           });
+          if (isCompact) return buildCompactWorksheetHtml({ title, headerHtml, studiesHtml: studyHtmlParts.join('') });
           const studiesHtml = `<div class='${columnClass} worksheet-columns'>${studyHtmlParts.join('')}</div>`;
 
-          const html = `<!doctype html><html><head><meta charset='utf-8'/><title>${title}</title>
+          const html = `<!doctype html><html><head><meta charset='utf-8'/><title>${escapeHtml(title)}</title>
           <style>
             @page { size: Letter portrait; margin: 0.35in; }
             :root{ --page-margin: 0.35in; --header-height: 0.95in; }
@@ -121,52 +124,44 @@ import React, { useMemo, useRef, useState } from 'react';
           <div style='border-top:1px solid #e2e8f0;margin:4px 0 10px;'></div>
           ${studiesHtml}
           </body></html>`;
-          // Print via hidden iframe to skip the visible preview window and go straight to the print dialog
-          try {
-            const iframe = document.createElement('iframe');
-            iframe.style.position = 'fixed';
-            iframe.style.right = '0';
-            iframe.style.bottom = '0';
-            iframe.style.width = '0';
-            iframe.style.height = '0';
-            iframe.style.border = '0';
-            document.body.appendChild(iframe);
+          return html;
+      };
 
-            const cleanup = () => {
-              try { document.body.removeChild(iframe); } catch(_) { /* ignore */ }
-            };
-
-            const onAfterPrint = () => {
-              try { iframe.contentWindow?.removeEventListener('afterprint', onAfterPrint); } catch(_) { /* ignore */ }
-              cleanup();
-            };
-
-            const doc = iframe.contentDocument || iframe.contentWindow?.document;
-            if (!doc) throw new Error('No iframe document');
-            doc.open();
-            doc.write(html);
-            doc.close();
-
-            iframe.onload = () => {
-              try {
-                iframe.contentWindow?.addEventListener('afterprint', onAfterPrint);
-                setTimeout(() => { try { iframe.contentWindow?.focus(); iframe.contentWindow?.print(); } catch(_) { cleanup(); handlePrintDirect(); } }, 80);
-              } catch(_) { cleanup(); handlePrintDirect(); }
-            };
-          } catch (_) {
-            // Fallback: try the direct component print; if that fails, last resort open window
-            try { handlePrintDirect(); } catch (_) {
-              const w = window.open('', '_blank');
-              if (!w) return;
-              w.document.open();
-              w.document.write(html);
-              w.document.close();
-              try { w.focus(); setTimeout(()=>{ try { w.print(); } catch(_) { /* ignore */ } }, 150); } catch(_) { /* ignore */ }
-            }
+      const previewWorksheet = () => {
+        const html = buildWorksheetHtml();
+        const printFallback = () => {
+          if (!isCompactView) { handlePrintDirect(); return; }
+          const popup = window.open('', '_blank');
+          if (!popup) {
+            toast({ title: 'No se pudo abrir la impresión', description: 'Permite las ventanas emergentes y vuelve a intentarlo.', variant: 'destructive' });
+            return;
           }
-        } catch(e) {
-          console.warn('[Worksheet][preview failed]', e.message);
-          handlePrintDirect();
+          popup.onload = async () => { await popup.document.fonts.ready; popup.focus(); popup.print(); };
+          popup.document.open(); popup.document.write(html); popup.document.close();
+        };
+        let iframe;
+        try {
+          iframe = document.createElement('iframe');
+          iframe.title = 'Documento de impresión de la hoja de trabajo';
+          Object.assign(iframe.style, { position: 'fixed', left: '-10000px', top: '0', width: '816px', height: '1056px', border: '0' });
+          const cleanup = () => iframe.remove();
+          iframe.onload = async () => {
+            try {
+              await iframe.contentDocument.fonts.ready;
+              iframe.contentWindow.addEventListener('afterprint', cleanup, { once: true });
+              // Let the document's load handler finish measuring the one-page layout.
+              iframe.contentWindow.requestAnimationFrame(() => {
+                try { iframe.contentWindow.focus(); iframe.contentWindow.print(); }
+                catch { cleanup(); printFallback(); }
+              });
+            } catch { cleanup(); printFallback(); }
+          };
+          // srcdoc avoids a race between document.write() and the load listener.
+          iframe.srcdoc = html;
+          document.body.appendChild(iframe);
+        } catch {
+          iframe?.remove();
+          printFallback();
         }
       };
 
@@ -181,7 +176,7 @@ import React, { useMemo, useRef, useState } from 'react';
           if (singleMatchesStudy) {
             return `<div class='param-container'><div class='param-item'><div class='line'></div></div></div>`;
           }
-          return `<div class='param-container'>${params.map(p => `<div class='param-item'><span class='label'>${p.name}:</span><div class='line'></div></div>`).join('')}</div>`;
+          return `<div class='param-container'>${params.map(p => `<div class='param-item'><span class='label'>${escapeHtml(p.name)}:</span><div class='line'></div></div>`).join('')}</div>`;
         }
         // Two columns detailed version with reference placeholder line
         const mid = Math.ceil(params.length/2);
@@ -192,11 +187,11 @@ import React, { useMemo, useRef, useState } from 'react';
         };
         const makeCol = (list) => list.map(p => {
           const showLabel = !(singleMatchesStudy && p === params[0]);
-          return `<div class='param-item'><span class='label'>${showLabel ? (p.name + ':') : ''}</span><div class='line'></div><div class='ref'>Ref: ${refText(p)}</div></div>`;
+          return `<div class='param-item'><span class='label'>${escapeHtml(showLabel ? (p.name + ':') : '')}</span><div class='line'></div><div class='ref'>Ref: ${escapeHtml(refText(p))}</div></div>`;
         }).join('');
         if (singleMatchesStudy) {
           // Put single line spanning both columns with reference beneath.
-          return `<div class='param-container'><div class='param-item' style='grid-column:1 / -1;'><div class='line'></div><div class='ref'>Ref: ${refText(params[0])}</div></div></div>`;
+          return `<div class='param-container'><div class='param-item' style='grid-column:1 / -1;'><div class='line'></div><div class='ref'>Ref: ${escapeHtml(refText(params[0]))}</div></div></div>`;
         }
         return `<div class='param-container'>${makeCol(col1)}${makeCol(col2)}</div>`;
       };
@@ -344,67 +339,14 @@ import React, { useMemo, useRef, useState } from 'react';
         );
       };
 
-      const CompactView = () => (
-        <div className="columns-4 gap-x-4">
-          {worksheetGroups.map(group => {
-            if (group.type === 'package') {
-              return (
-                <div key={`compact-pkg-${group.id}`} className="break-inside-avoid mb-4">
-                  <div className="text-xs font-bold uppercase tracking-wide text-indigo-900 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-600 rounded px-2 py-1 mb-1">{group.name}</div>
-                  {group.studies.map(study => (
-                    <div key={`compact-pkg-${group.id}-study-${study.id}`} className="mb-2">
-                      <h4 className="text-[0.80rem] font-semibold text-sky-800 dark:text-sky-300 py-0.5">{study.name}</h4>
-                      {(study.parameters?.length === 1 && study.parameters[0]?.name?.trim().toLowerCase() === study.name?.trim().toLowerCase())
-                        ? (
-                          <div className="text-xs py-0.5">
-                            <div className="w-full h-2 border-b border-dotted border-slate-500 mt-0.5"></div>
-                          </div>
-                        )
-                        : (
-                          study.parameters?.map((param, pIndex) => (
-                            <div key={pIndex} className="text-xs py-0.5">
-                              <span className="font-semibold text-slate-700 dark:text-slate-300">{param.name}:</span>
-                              <div className="w-full h-2 border-b border-dotted border-slate-500 mt-0.5"></div>
-                            </div>
-                          ))
-                        )}
-                    </div>
-                  ))}
-                </div>
-              );
-            }
-            const study = group;
-            return (
-              <div key={`compact-study-${study.id}`} className="break-inside-avoid mb-3">
-                <h4 className="text-[0.80rem] font-semibold text-sky-800 dark:text-sky-300 py-0.5">{study.name}</h4>
-                {(study.parameters?.length === 1 && study.parameters[0]?.name?.trim().toLowerCase() === study.name?.trim().toLowerCase())
-                  ? (
-                    <div className="text-xs py-0.5">
-                      <div className="w-full h-2 border-b border-dotted border-slate-500 mt-0.5"></div>
-                    </div>
-                  )
-                  : (
-                    study.parameters?.map((param, pIndex) => (
-                      <div key={pIndex} className="text-xs py-0.5">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">{param.name}:</span>
-                        <div className="w-full h-2 border-b border-dotted border-slate-500 mt-0.5"></div>
-                      </div>
-                    ))
-                  )}
-              </div>
-            );
-          })}
-        </div>
-      );
-
       return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-          <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
+          <DialogContent className="lab-experience lab-order-dialog max-w-4xl h-[90vh] flex flex-col p-0">
             <DialogHeader className="p-6 pb-2 border-b dark:border-slate-700">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <DialogTitle className="text-2xl font-bold text-sky-700 dark:text-sky-400">Hoja de Trabajo - Folio: {order.folio}</DialogTitle>
-                  <DialogDescription>Seleccione el formato de la hoja de trabajo.</DialogDescription>
+                  <DialogTitle className="text-2xl font-bold text-primary">Hoja de Trabajo - Folio: {order.folio}</DialogTitle>
+                  <DialogDescription>{isCompactView ? 'Formato compacto ajustado a una página tamaño carta.' : 'Formato estándar de la hoja de trabajo.'}</DialogDescription>
                 </div>
                 <div className="flex items-center space-x-2">
                   <Label htmlFor="compact-view-switch" className={cn("text-sm", !isCompactView && "text-sky-600 font-semibold")}>Estándar</Label>
@@ -417,9 +359,14 @@ import React, { useMemo, useRef, useState } from 'react';
                 </div>
               </div>
             </DialogHeader>
-            <ScrollArea className="flex-grow">
+            <ScrollArea className="flex-grow min-h-0">
                <div className="p-6">
-                <div ref={componentRef} className="print-friendly-worksheet">
+                {isCompactView ? <iframe
+                  title="Vista previa de la hoja de trabajo compacta, una página"
+                  srcDoc={buildWorksheetHtml()}
+                  className="block w-full border rounded-md bg-white shadow-sm"
+                  style={{ aspectRatio: '8.5 / 11' }}
+                /> : <div ref={componentRef} className="print-friendly-worksheet">
                   <table className="w-full print-table">
                     <thead className="print-header">
                       <tr>
@@ -440,7 +387,7 @@ import React, { useMemo, useRef, useState } from 'react';
                       <tr>
                         <td>
                           <div className="printable-content pt-4">
-                            {isCompactView ? <CompactView /> : <StandardView />}
+                            <StandardView />
                           </div>
                         </td>
                       </tr>
@@ -453,7 +400,7 @@ import React, { useMemo, useRef, useState } from 'react';
                       </tr>
                     </tfoot>
                   </table>
-               </div>
+               </div>}
               </div>
             </ScrollArea>
             <DialogFooter className="p-4 border-t bg-slate-50 dark:bg-slate-900/50">

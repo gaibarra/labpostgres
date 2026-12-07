@@ -47,7 +47,7 @@ import React, { useEffect } from 'react';
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-col md:flex-row gap-4 items-center">
-              <DatePickerWithRange date={dateRange} onDateChange={setDateRange} className="md:w-auto" disabled={isLoading} />
+              <DatePickerWithRange popoverClassName="lab-experience lab-tone-teal lab-finance" date={dateRange} onDateChange={setDateRange} className="md:w-auto" disabled={isLoading} />
               <div className="relative w-full md:w-1/2">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
                 <Input 
@@ -95,9 +95,9 @@ import React, { useEffect } from 'react';
                             }
                           </TableCell>
                           <TableCell className="text-center">
-                            <Button variant="outline" size="sm" onClick={() => onAction(order)} disabled={(isInvoice && isGenerated) || isLoading}>
+                            <Button variant="outline" size="sm" onClick={() => onAction(order)} disabled={isInvoice || isLoading}>
                               {isInvoice ? <FileText className="h-4 w-4 mr-1" /> : <Eye className="h-4 w-4 mr-1" />}
-                              {isGenerated ? (isInvoice ? 'Ver' : 'Ver') : 'Generar'}
+                              {isGenerated ? (isInvoice ? 'Ver' : 'Ver') : (isInvoice ? 'No disponible' : 'Generar')}
                             </Button>
                           </TableCell>
                         </TableRow>

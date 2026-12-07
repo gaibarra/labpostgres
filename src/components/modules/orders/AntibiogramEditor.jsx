@@ -115,18 +115,18 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-5xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="lab-experience lab-order-dialog sm:max-w-5xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-sky-700 dark:text-sky-400">Antibiograma</DialogTitle>
+          <DialogTitle className="text-primary">Antibiograma</DialogTitle>
           <DialogDescription>Registro de susceptibilidad por antibiótico (S/I/R) con medida de MIC o zona.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <Card className="bg-white dark:bg-slate-800/50"><CardHeader><CardTitle className="text-sky-600 dark:text-sky-400">Metadatos</CardTitle></CardHeader>
+          <Card className="lab-panel"><CardHeader><CardTitle className="text-primary">Metadatos</CardTitle></CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-5 gap-3">
-              <div className="md:col-span-2"><Label>Organismo</Label><Input value={meta.organism} onChange={e=>setMeta(m=>({...m, organism:e.target.value}))} /></div>
-              <div><Label>Método</Label>
-                <SearchableSelect
-                  value={meta.method||''}
+              <div className="md:col-span-2"><Label htmlFor="abg-organism">Organismo</Label><Input id="abg-organism" value={meta.organism} onChange={e=>setMeta(m=>({...m, organism:e.target.value}))} /></div>
+              <div><Label htmlFor="abg-method">Método</Label>
+                <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                  id="abg-method" value={meta.method||''}
                   onValueChange={v=>setMeta(m=>({...m, method:v}))}
                   options={[{value:'Kirby-Bauer',label:'Kirby-Bauer (discos)'},{value:'MIC',label:'MIC (microdilución)'},{value:'Etest',label:'Etest'}]}
                   placeholder="Seleccionar"
@@ -134,9 +134,9 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
                   emptyText="Sin opciones"
                 />
               </div>
-              <div><Label>Estándar</Label>
-                <SearchableSelect
-                  value={meta.standard||'CLSI'}
+              <div><Label htmlFor="abg-standard">Estándar</Label>
+                <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                  id="abg-standard" value={meta.standard||'CLSI'}
                   onValueChange={v=>setMeta(m=>({...m, standard:v}))}
                   options={[{value:'CLSI', label:'CLSI'}, {value:'EUCAST', label:'EUCAST'}]}
                   placeholder="Seleccionar"
@@ -144,17 +144,17 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
                   emptyText="Sin opciones"
                 />
               </div>
-              <div><Label>Versión</Label><Input value={meta.standard_version} onChange={e=>setMeta(m=>({...m, standard_version:e.target.value}))} placeholder="2024"/></div>
+              <div><Label htmlFor="abg-version">Versión</Label><Input id="abg-version" value={meta.standard_version} onChange={e=>setMeta(m=>({...m, standard_version:e.target.value}))} placeholder="2024"/></div>
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-slate-800/50"><CardHeader><CardTitle className="text-sky-600 dark:text-sky-400">Antibióticos</CardTitle></CardHeader>
+          <Card className="lab-panel"><CardHeader><CardTitle className="text-primary">Antibióticos</CardTitle></CardHeader>
             <CardContent>
-              <div className="flex gap-3 mb-3 items-end">
-                <div className="w-52"><Label>Buscar</Label><Input value={filters.q} onChange={e=>setFilters(f=>({...f, q:e.target.value}))} placeholder="Código o nombre"/></div>
-                <div className="w-56"><Label>Clase</Label>
-                  <SearchableSelect
-                    value={filters.className || '__ALL__'}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3 items-end">
+                <div className="min-w-0"><Label htmlFor="abg-search">Buscar</Label><Input id="abg-search" value={filters.q} onChange={e=>setFilters(f=>({...f, q:e.target.value}))} placeholder="Código o nombre"/></div>
+                <div className="min-w-0"><Label htmlFor="abg-class">Clase</Label>
+                  <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                    id="abg-class" value={filters.className || '__ALL__'}
                     onValueChange={v=>setFilters(f=>({...f, className: v==='__ALL__' ? '' : v}))}
                     options={[{value:'__ALL__', label:'Todas'}, ...classes.map(c=>({ value: c.class, label: `${c.class} (${c.count})` }))]}
                     placeholder="Todas"
@@ -162,9 +162,9 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
                     emptyText="Sin clases"
                   />
                 </div>
-                <div className="w-40"><Label>Solo activos</Label>
-                  <SearchableSelect
-                    value={filters.activeOnly ? '1' : '0'}
+                <div className="min-w-0"><Label htmlFor="abg-active">Solo activos</Label>
+                  <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                    id="abg-active" value={filters.activeOnly ? '1' : '0'}
                     onValueChange={v=>setFilters(f=>({...f, activeOnly: v==='1'}))}
                     options={[{value:'1', label:'Sí'}, {value:'0', label:'No'}]}
                     placeholder="Sí/No"
@@ -173,8 +173,9 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
                 </div>
                 <div className="ml-auto text-sm text-muted-foreground">{loading ? 'Cargando...' : `${display.length} antibióticos`}</div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <p className="mb-2 text-xs text-muted-foreground md:hidden">Desliza la tabla para consultar y capturar todas las columnas.</p>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Resultados del antibiograma">
+                <table className="w-full min-w-[800px] text-sm">
                   <thead>
                     <tr className="text-left border-b dark:border-slate-700">
                       <th className="py-2 pr-2">Código</th>
@@ -194,26 +195,26 @@ export default function AntibiogramEditor({ open, onOpenChange, workOrder, analy
                           <td className="py-1 pr-2 whitespace-nowrap align-middle text-muted-foreground">{ab.code}</td>
                           <td className="py-1 pr-2 whitespace-nowrap align-middle">{ab.name}</td>
                           <td className="py-1 pr-2 w-36 align-middle">
-                            <SearchableSelect
-                              value={st.measure_type||''}
+                            <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                              aria-label={`Medida de ${ab.name}`} value={st.measure_type||''}
                               onValueChange={v=>updateRow(ab.code,{ measure_type: v })}
                               options={[{value:'ZONE', label:'ZONE'}, {value:'MIC', label:'MIC'}]}
                               placeholder="-"
                               emptyText="Sin opciones"
                             />
                           </td>
-                          <td className="py-1 pr-2 w-32 align-middle"><Input type="number" step="0.01" value={st.value_numeric||''} onChange={e=>updateRow(ab.code, { value_numeric: e.target.value })}/></td>
-                          <td className="py-1 pr-2 w-24 align-middle"><Input value={st.unit||''} onChange={e=>updateRow(ab.code, { unit: e.target.value })} placeholder="mm / ug/mL"/></td>
+                          <td className="py-1 pr-2 w-32 align-middle"><Input type="number" step="0.01" aria-label={`Valor de ${ab.name}`} value={st.value_numeric||''} onChange={e=>updateRow(ab.code, { value_numeric: e.target.value })}/></td>
+                          <td className="py-1 pr-2 w-24 align-middle"><Input aria-label={`Unidad de ${ab.name}`} value={st.unit||''} onChange={e=>updateRow(ab.code, { unit: e.target.value })} placeholder="mm / ug/mL"/></td>
                           <td className="py-1 pr-2 w-28 align-middle">
-                            <SearchableSelect
-                              value={st.interpretation||''}
+                            <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                              aria-label={`Interpretación de ${ab.name}`} value={st.interpretation||''}
                               onValueChange={v=>updateRow(ab.code,{ interpretation: v })}
                               options={[{value:'S', label:'S'}, {value:'I', label:'I'}, {value:'R', label:'R'}]}
                               placeholder="-"
                               emptyText="Sin opciones"
                             />
                           </td>
-                          <td className="py-1 pr-2 align-middle"><Input value={st.comments||''} onChange={e=>updateRow(ab.code,{ comments: e.target.value })} placeholder="comentarios"/></td>
+                          <td className="py-1 pr-2 align-middle"><Input aria-label={`Notas de ${ab.name}`} value={st.comments||''} onChange={e=>updateRow(ab.code,{ comments: e.target.value })} placeholder="comentarios"/></td>
                         </tr>
                       );
                     })}

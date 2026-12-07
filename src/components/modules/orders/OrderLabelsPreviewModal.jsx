@@ -137,9 +137,9 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md bg-slate-50 dark:bg-slate-900 flex flex-col">
+            <DialogContent className="lab-experience lab-order-dialog sm:max-w-md bg-slate-50 dark:bg-slate-900 flex flex-col">
                 <DialogHeader>
-                    <DialogTitle className="text-sky-700 dark:text-sky-400">Imprimir Etiquetas</DialogTitle>
+                    <DialogTitle className="text-primary">Imprimir Etiquetas</DialogTitle>
                     <DialogDescription>
                         Se abrirá una nueva pestaña para imprimir las etiquetas de la orden {order?.folio}.
                     </DialogDescription>
@@ -161,7 +161,7 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
                             {studies.map((s, i) => {
                                 const patientName = order.patient_full_name || order.patient_name || order.patient?.full_name || 'Paciente';
                                 return (
-                                    <div key={i} className="border border-slate-300 rounded p-2 bg-white shadow-sm text-[11px] leading-tight">
+                                    <div key={i} className="border border-slate-300 rounded p-2 bg-white text-slate-900 shadow-sm text-[11px] leading-tight">
                                         <p className="font-bold truncate text-xs">{patientName}</p>
                                         <p className="truncate">Folio: {order.folio}</p>
                                         {order.order_date && (
@@ -181,7 +181,7 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
                             {!discoveringPrinters && (
                                 <select
                                     className="w-full border rounded px-2 py-1 bg-white"
-                                    value={prefs.printerName || ''}
+                                    aria-label="Impresora" value={prefs.printerName || ''}
                                     onChange={(e) => handlePrefChange({ printerName: e.target.value })}
                                 >
                                     <option value="">(Seleccionar)</option>
@@ -193,7 +193,7 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
                             <label className="block font-semibold mb-1">Tamaño Etiqueta</label>
                             <select
                                 className="w-full border rounded px-2 py-1 bg-white"
-                                value={prefs.sizeId || 'vial_50x25'}
+                                aria-label="Tamaño de etiqueta" value={prefs.sizeId || 'vial_50x25'}
                                 onChange={(e) => handlePrefChange({ sizeId: e.target.value })}
                             >
                                 {LABEL_SIZE_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -203,11 +203,11 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
                             <div className="grid grid-cols-2 gap-2">
                                 <div>
                                     <label className="block mb-1">Ancho (mm)</label>
-                                    <input type="number" className="w-full border rounded px-2 py-1 bg-white" value={prefs.customWidthMm || ''} onChange={e => handlePrefChange({ customWidthMm: e.target.value })} />
+                                    <input type="number" className="w-full border rounded px-2 py-1 bg-white" aria-label="Ancho en milímetros" value={prefs.customWidthMm || ''} onChange={e => handlePrefChange({ customWidthMm: e.target.value })} />
                                 </div>
                                 <div>
                                     <label className="block mb-1">Alto (mm)</label>
-                                    <input type="number" className="w-full border rounded px-2 py-1 bg-white" value={prefs.customHeightMm || ''} onChange={e => handlePrefChange({ customHeightMm: e.target.value })} />
+                                    <input type="number" className="w-full border rounded px-2 py-1 bg-white" aria-label="Alto en milímetros" value={prefs.customHeightMm || ''} onChange={e => handlePrefChange({ customHeightMm: e.target.value })} />
                                 </div>
                             </div>
                         )}
@@ -220,11 +220,11 @@ const OrderLabelsPreviewModal = ({ isOpen, onOpenChange, order }) => {
                         </Button>
                     </DialogClose>
                     {prefs.printerName && studies.length > 0 && (
-                        <Button onClick={handleDirectPrint} variant="secondary" className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white">
+                        <Button onClick={handleDirectPrint} variant="secondary" className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
                             <Printer className="mr-2 h-4 w-4" /> Imprimir Directo
                         </Button>
                     )}
-                    <Button onClick={handlePrint} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700">
+                    <Button onClick={handlePrint} className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
                         <Printer className="mr-2 h-4 w-4" /> Continuar a Impresión
                     </Button>
                 </DialogFooter>

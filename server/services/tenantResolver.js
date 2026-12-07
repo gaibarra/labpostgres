@@ -154,28 +154,30 @@ async function withTenant(tenantId, fn) {
 
 // Simple provisioning action (DB creation is left to external script / superuser)
 async function registerTenant({ slug, dbName, adminEmail, passwordHash, plan = 'standard' }) {
-  return await masterPool.query('BEGIN').then(async () => {
+  const client = await masterPool.connect();
+  try {
+    await client.query('BEGIN');
     try {
-      const tRes = await masterPool.query(
+      const tRes = await client.query(
         'INSERT INTO tenants(slug, db_name, plan) VALUES($1,$2,$3) RETURNING id',
         [slug, dbName, plan]
       );
       const tenantId = tRes.rows[0].id;
-      await masterPool.query(
+      await client.query(
         'INSERT INTO tenant_admins(tenant_id, email, password_hash, role) VALUES ($1,$2,$3,$4)',
         [tenantId, adminEmail, passwordHash, 'owner']
       );
-      await masterPool.query(
+      await client.query(
         'INSERT INTO tenant_events(tenant_id, event_type, meta) VALUES ($1,$2,$3)',
         [tenantId, 'provisioned', JSON.stringify({ slug, dbName })]
       );
-      await masterPool.query('COMMIT');
+      await client.query('COMMIT');
       return { tenantId };
     } catch (e) {
-      await masterPool.query('ROLLBACK');
+      await client.query('ROLLBACK');
       throw e;
     }
-  });
+  } finally { client.release(); }
 }
 
 // Middleware example (expects req.auth.tenant_id from auth layer)
@@ -195,6 +197,7 @@ function tenantMiddleware() {
     }
     try {
       req.tenantPool = await getTenantPool(tenantId);
+      if(req.authToken)await require('./administration').refreshAccount(req);
       return next();
     } catch (err) {
       return next(err);

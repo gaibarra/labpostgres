@@ -1,225 +1,24 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useToast } from "@/components/ui/use-toast";
-import { DollarSign, ListPlus, Trash2, Loader2 } from 'lucide-react';
-import SearchableSelect from '@/components/ui/SearchableSelect';
-
-const PriceListModal = ({ 
-  isOpen, 
-  onOpenChange, 
-  referrer, 
-  studies, 
-  packagesData, 
-  onUpdateReferrerPrices,
-  particularReferrer,
-  isParentSubmitting
-}) => {
-  const { toast } = useToast();
-  const [itemType, setItemType] = useState('study');
-  const [selectedItemId, setSelectedItemId] = useState('');
-  const [specificPrice, setSpecificPrice] = useState('');
-  const [currentPriceList, setCurrentPriceList] = useState({ studies: [], packages: [] });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const isActionDisabled = isParentSubmitting || isSubmitting;
-
-  useEffect(() => {
-    if (referrer) {
-      setCurrentPriceList({ 
-        studies: Array.isArray(referrer.listaprecios?.studies) ? referrer.listaprecios.studies : [],
-        packages: Array.isArray(referrer.listaprecios?.packages) ? referrer.listaprecios.packages : []
-      });
-    }
-  }, [referrer, isOpen]);
-
-  const studyOptions = studies.map(s => ({ value: s.id, label: `${s.clave} - ${s.name}` }));
-  const packageOptions = packagesData.map(p => ({ value: p.id, label: p.name }));
-
-  const getItemNameById = (type, id) => {
-    const list = type === 'study' ? studies : packagesData;
-    const item = list.find(i => i.id === id);
-    return item ? (item.clave ? `${item.clave} - ${item.name}` : item.name) : 'Desconocido';
-  };
-  
-  const getBasePrice = useCallback((type, id) => {
-    if (referrer?.name === 'Particular' || !particularReferrer?.listaprecios) {
-      return '';
-    }
-  
-    const listKey = type === 'study' ? 'studies' : 'packages';
-    // Asegurarse de que la lista (studies o packages) exista antes de usar find
-    const priceList = particularReferrer.listaprecios[listKey] || [];
-    const priceEntry = priceList.find(p => p.itemId === id);
-    
-    return priceEntry?.price != null ? `(Base: ${parseFloat(priceEntry.price).toFixed(2)})` : '(Base: N/A)';
-  }, [referrer, particularReferrer]);
-
-  const handleAddItem = async () => {
-    if (!selectedItemId || specificPrice === '') {
-      toast({ title: "Datos incompletos", description: "Seleccione un ítem e ingrese un precio.", variant: "destructive" });
-      return;
-    }
-    const price = parseFloat(specificPrice);
-    if (isNaN(price) || price < 0) {
-      toast({ title: "Precio Inválido", description: "Por favor, ingrese un precio numérico válido.", variant: "destructive" });
-      return;
-    }
-
-    setIsSubmitting(true);
-    const listKey = itemType === 'study' ? 'studies' : 'packages';
-    const newList = [...(currentPriceList[listKey] || [])];
-    const existingItemIndex = newList.findIndex(item => item.itemId === selectedItemId);
-
-    if (existingItemIndex > -1) {
-      newList[existingItemIndex].price = price;
-    } else {
-      newList.push({ itemId: selectedItemId, price, itemType });
-    }
-    
-    const updatedPriceList = { ...currentPriceList, [listKey]: newList };
-    const success = await onUpdateReferrerPrices(referrer.id, updatedPriceList);
-    
-    if (success) {
-      setCurrentPriceList(updatedPriceList);
-      toast({ title: "Precio Guardado", description: `El precio para ${getItemNameById(itemType, selectedItemId)} se guardó.` });
-      setSelectedItemId('');
-      setSpecificPrice('');
-    }
-    setIsSubmitting(false);
-  };
-
-  const handleRemoveItem = async (type, itemId) => {
-    setIsSubmitting(true);
-    const listKey = type === 'study' ? 'studies' : 'packages';
-    const newList = (currentPriceList[listKey] || []).filter(item => item.itemId !== itemId);
-    const updatedPriceList = { ...currentPriceList, [listKey]: newList };
-    
-    const success = await onUpdateReferrerPrices(referrer.id, updatedPriceList);
-    
-    if (success) {
-      setCurrentPriceList(updatedPriceList);
-      toast({ title: "Precio Eliminado", description: `El precio para ${getItemNameById(type, itemId)} se eliminó.`, variant: "destructive" });
-    }
-    setIsSubmitting(false);
-  };
-
-  if (!referrer) return null;
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center">
-            <DollarSign className="h-6 w-6 mr-2 text-green-500" />
-            Lista de Precios: {referrer.name}
-          </DialogTitle>
-          <DialogDescription>
-            {referrer.name === 'Particular' 
-              ? "Define los precios base para todos los estudios y paquetes."
-              : "Define precios específicos. Si no se especifica un precio, se usará el de 'Particular'."}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="py-4 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-            <div>
-              <Label htmlFor="itemTypeForPrice" className="text-slate-700 dark:text-slate-300">Tipo de Ítem</Label>
-              <SearchableSelect
-                options={[{value:'study',label:'Estudio'},{value:'package',label:'Paquete'}]}
-                value={itemType}
-                onValueChange={(value) => { setItemType(value); setSelectedItemId(''); setSpecificPrice(''); }}
-                placeholder="Selecciona tipo..."
-                searchPlaceholder="Buscar tipo..."
-                notFoundMessage="Sin opciones"
-                disabled={isActionDisabled}
-              />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="selectedItemForPrice" className="text-slate-700 dark:text-slate-300">
-                {itemType === 'study' ? 'Seleccionar Estudio' : 'Seleccionar Paquete'}
-              </Label>
-              <SearchableSelect
-                options={itemType === 'study' ? studyOptions.map(o => ({...o, label: `${o.label} ${getBasePrice('study', o.value)}`})) : packageOptions.map(o => ({...o, label: `${o.label} ${getBasePrice('package', o.value)}`}))}
-                value={selectedItemId}
-                onValueChange={setSelectedItemId}
-                placeholder={`Buscar ${itemType === 'study' ? 'estudio' : 'paquete'}...`}
-                searchPlaceholder="Escribe para buscar..."
-                notFoundMessage="No se encontraron ítems."
-                disabled={isActionDisabled}
-              />
-            </div>
-          </div>
-          <div className='grid grid-cols-1 md:grid-cols-3 gap-4 items-end'>
-            <div className='md:col-span-2'>
-                <Label htmlFor="specificPrice" className="text-slate-700 dark:text-slate-300">Precio Específico (MXN)</Label>
-                <Input
-                    id="specificPrice"
-                    type="number"
-                    step="0.01"
-                    value={specificPrice}
-                    onChange={(e) => setSpecificPrice(e.target.value)}
-                    placeholder="0.00"
-                    className="bg-white/80 dark:bg-slate-800/80"
-                    disabled={isActionDisabled}
-                />
-            </div>
-            <Button onClick={handleAddItem} className="w-full bg-green-500 hover:bg-green-600 text-white" disabled={isActionDisabled}>
-              {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ListPlus className="mr-2 h-4 w-4" />}
-              Añadir/Actualizar
-            </Button>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <h4 className="font-semibold text-slate-800 dark:text-slate-200 mb-2">Precios de Estudios Asignados:</h4>
-              {(currentPriceList.studies?.length || 0) > 0 ? (
-                <Table>
-                  <TableHeader><TableRow><TableHead>Estudio</TableHead><TableHead>Precio</TableHead><TableHead className="text-right">Acción</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {currentPriceList.studies.map(item => (
-                      <TableRow key={item.itemId}>
-                        <TableCell>{getItemNameById('study', item.itemId)}</TableCell>
-                        <TableCell>{parseFloat(item.price).toFixed(2)} MXN</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleRemoveItem('study', item.itemId)} className="text-red-500 hover:text-red-700" disabled={isActionDisabled}><Trash2 className="h-4 w-4"/></Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : <p className="text-sm text-muted-foreground">No hay precios de estudios específicos para este referente.</p>}
-            </div>
-            <div>
-              <h4 className="font-semibold text-slate-800 dark:text-slate-200 mb-2">Precios de Paquetes Asignados:</h4>
-              {(currentPriceList.packages?.length || 0) > 0 ? (
-                <Table>
-                  <TableHeader><TableRow><TableHead>Paquete</TableHead><TableHead>Precio</TableHead><TableHead className="text-right">Acción</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {currentPriceList.packages.map(item => (
-                      <TableRow key={item.itemId}>
-                        <TableCell>{getItemNameById('package', item.itemId)}</TableCell>
-                        <TableCell>{parseFloat(item.price).toFixed(2)} MXN</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="icon" onClick={() => handleRemoveItem('package', item.itemId)} className="text-red-500 hover:text-red-700" disabled={isActionDisabled}><Trash2 className="h-4 w-4"/></Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              ) : <p className="text-sm text-muted-foreground">No hay precios de paquetes específicos para este referente.</p>}
-            </div>
-          </div>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isActionDisabled}>Cerrar</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-export default PriceListModal;
+import React,{useMemo,useState} from 'react';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Loader2} from 'lucide-react';
+import {apiClient} from '@/lib/apiClient';
+import {formatPrice,isParticular,priceSourceLabel} from '../../../../shared/referrerPricing.mjs';
+import DiscardChangesDialog from './DiscardChangesDialog';
+export default function PriceListModal({isOpen,onOpenChange,name,data,loading,error,canUpdate,onRetry,onSaved}) {
+ const [search,setSearch]=useState('');const [type,setType]=useState('study');const [editing,setEditing]=useState(null);const [value,setValue]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);const [discard,setDiscard]=useState(false);const [removing,setRemoving]=useState(null);
+ const base=isParticular(data?.referrer);
+ const items=useMemo(()=>data?.items.filter(i=>i.type===type&&`${i.name} ${i.clave||''}`.toLocaleLowerCase('es-MX').includes(search.toLocaleLowerCase('es-MX')))||[],[data,type,search]);
+ const close=()=>{if(busy)return;if(editing&&value!==String(editing.ownPrice??''))setDiscard(true);else onOpenChange(false);};
+ const save=async(item,price)=>{setBusy(true);setMessage('');try{await apiClient.put(`/referrers/${data.referrer.id}/prices/${item.type}/${item.id}`,{price,expectedPrice:item.ownPrice});setEditing(null);setRemoving(null);setValue('');onSaved();}catch(e){setMessage(e.message);}finally{setBusy(false);}};
+ const submit=e=>{e.preventDefault();const price=Number(value);if(value.trim()===''||!Number.isFinite(price)||price<0||!/^\d+(\.\d{1,2})?$/.test(value.trim())){setMessage('Escribe un importe no negativo con un máximo de dos decimales.');return;}save(editing,price);};
+ return <><Dialog open={isOpen} onOpenChange={open=>{if(!open)close();}}><DialogContent className="lab-experience lab-referrer-dialog sm:max-w-5xl"><DialogHeader><DialogTitle>Tarifas · {name}</DialogTitle><DialogDescription>{base?'Los precios de Particular se aplican cuando un referente no tiene tarifa propia.':'Cada concepto utiliza su tarifa propia. Cuando no existe, se aplica Particular.'} Los importes se expresan en MXN.</DialogDescription></DialogHeader>
+ {loading?<div role="status" className="flex gap-2 p-6"><Loader2 className="animate-spin h-5 w-5"/>Cargando tarifas…</div>:error?<div role="alert" className="space-y-3"><p>{error}</p><Button variant="outline" onClick={onRetry}>Reintentar</Button></div>:data&&<>
+ <div className="flex flex-wrap gap-2"><Input aria-label="Buscar concepto" className="flex-1 min-w-0" placeholder="Buscar por nombre o clave…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Tipo de concepto" className="border rounded-md bg-background p-2" value={type} onChange={e=>setType(e.target.value)}><option value="study">Estudios</option><option value="package">Paquetes</option></select></div>
+ {message&&<div role="alert" className="text-sm text-destructive space-y-2"><p>{message}</p><Button variant="outline" size="sm" disabled={busy} onClick={()=>{setEditing(null);setRemoving(null);setMessage('');onRetry();}}>Recargar tarifas</Button></div>}
+ {editing&&<form onSubmit={submit} className="lab-form-section space-y-3"><h3 className="font-semibold">Editar tarifa: {editing.name}</h3><p className="text-sm text-muted-foreground">Actual: {formatPrice(editing.price)} · {priceSourceLabel[editing.source]}</p><label htmlFor="ref-price" className="text-sm font-medium">{base?'Precio Particular':'Tarifa propia'} (MXN)</label><div className="flex flex-wrap gap-2"><Input id="ref-price" className="w-40" inputMode="decimal" value={value} onChange={e=>setValue(e.target.value)} autoFocus disabled={busy}/><Button disabled={busy} type="submit">{busy?'Guardando…':'Guardar tarifa'}</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>{setEditing(null);setMessage('');}}>Cancelar edición</Button></div></form>}
+ {removing&&<div className="lab-form-section space-y-3" role="alert"><p>Al retirar la tarifa de <strong>{removing.name}</strong>, se aplicará: <strong>{formatPrice(base?null:removing.particularPrice)}</strong>.</p><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>save(removing,null)}>Confirmar cambio</Button><Button variant="outline" disabled={busy} onClick={()=>setRemoving(null)}>Cancelar</Button></div></div>}
+ <div className="space-y-2 max-h-[48vh] overflow-y-auto pr-1" aria-label="Tarifas efectivas">{items.length===0?<p className="py-8 text-center text-muted-foreground">No se encontraron conceptos.</p>:items.map(item=><article key={item.id} className="border rounded-xl p-3 sm:p-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] items-center"><div className="min-w-0"><p className="font-medium break-words">{item.clave&&<span className="text-muted-foreground mr-2">{item.clave}</span>}{item.name}</p><div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">{!base&&<><span>Propia: {item.ownPrice===null?'Sin asignar':formatPrice(item.ownPrice)}</span><span>Particular: {formatPrice(item.particularPrice)}</span></>}</div><div className="flex flex-wrap gap-2 items-center mt-2"><strong>{formatPrice(item.price)}</strong><span className={`lab-status ${item.source==='missing'?'lab-tone-amber':'lab-tone-teal'}`}>{priceSourceLabel[item.source]}</span></div></div>{canUpdate&&<div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy||!!editing||!!removing} onClick={()=>{setEditing(item);setValue(String(item.ownPrice??''));setMessage('');}}>{item.ownPrice===null?'Asignar':'Editar'}</Button>{item.ownPrice!==null&&<Button size="sm" variant="ghost" disabled={busy||!!editing||!!removing} onClick={()=>{setRemoving(item);setMessage('');}}>{base?'Retirar tarifa':'Usar Particular'}</Button>}</div>}</article>)}</div><p className="text-xs text-muted-foreground">{items.length} conceptos · «Sin tarifa» requiere configurar un precio antes de agregar el concepto a una orden o cotización nueva.</p></>}
+ <div className="flex justify-end"><Button variant="outline" onClick={close} disabled={busy}>Cerrar</Button></div></DialogContent></Dialog><DiscardChangesDialog open={discard} onOpenChange={setDiscard} onDiscard={()=>{setDiscard(false);onOpenChange(false);}}/></>;
+}

@@ -1,3 +1,4 @@
+import { snapshotResult } from '@/lib/resultSnapshot';
 import React, { useState, useEffect, useMemo } from 'react';
 import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
     import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from "@/components/ui/dialog";
@@ -27,7 +28,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
   const [extraDiagnosis, setExtraDiagnosis] = useState(order?.report_extra_diagnosis || '');
   const [extraNotes, setExtraNotes] = useState(order?.report_extra_notes || '');
   const [abgHelpOpen, setAbgHelpOpen] = useState(false);
-      const { calculateAgeInUnits, getReferenceRangeText, evaluateResult } = useEvaluationUtils();
+      const { calculateAgeInUnits, getApplicableReference, getReferenceRangeText, evaluateResult } = useEvaluationUtils();
       const { getStudiesAndParametersForOrder } = useOrderManagement();
 
       const patientAgeData = useMemo(() => {
@@ -242,15 +243,22 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
   } catch (e) { /* ignore snapshot log error */ }
       };
 
+      const recordedResult = (param, studyId) => {
+        const study = studiesToDisplay.find(s=>String(s.id)===String(studyId));
+        const parameter = study?.parameters?.find(p=>String(p.id)===String(param.parametroId));
+        const existing = Array.isArray(order.results?.[studyId]) ? order.results[studyId].find(p=>String(p.parametroId)===String(param.parametroId)) : null;
+        const applicableReference = parameter ? getApplicableReference(parameter,patient) : null;
+        return snapshotResult({parameterId:param.parametroId,value:param.valor,existing,parameter: parameter ? {...parameter,method:applicableReference?.method || parameter.method} : parameter,study,
+          referenceText:parameter ? getReferenceRangeText(parameter,patient,patientAgeData) : null,
+          evaluationStatus:parameter ? evaluateResult(param.valor,parameter,patient,patientAgeData) : null});
+      };
+
       const handleSave = () => {
         logEditSnapshot('save');
         const edited = {};
         for (const studyId in resultsData) {
           if (Array.isArray(resultsData[studyId])) {
-            edited[studyId] = resultsData[studyId].map(param => ({
-              parametroId: param.parametroId,
-              valor: param.valor === '' ? null : param.valor,
-            }));
+            edited[studyId] = resultsData[studyId].map(param => recordedResult(param, studyId));
           }
         }
         const merged = mergeWithExisting(edited);
@@ -267,10 +275,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
         const edited = {};
         for (const studyId in resultsData) {
           if (Array.isArray(resultsData[studyId])) {
-            edited[studyId] = resultsData[studyId].map(param => ({
-              parametroId: param.parametroId,
-              valor: param.valor === '' ? null : param.valor,
-            }));
+            edited[studyId] = resultsData[studyId].map(param => recordedResult(param, studyId));
           }
         }
         const merged = mergeWithExisting(edited);
@@ -295,12 +300,12 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
       return (
         <ErrorBoundary dialogStates={{ modal: 'OrderResultsModal', open: isOpen }}>
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
+          <DialogContent className="lab-experience lab-order-dialog sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center">
+              <DialogTitle className="text-primary flex flex-wrap items-center gap-y-2">
                 <FileEdit className="h-6 w-6 mr-2 text-sky-500" />
                 Registrar Resultados | {order.folio}
-                <span className="ml-3"><Badge variant={stageVariant(workflowStage)}>{workflowStage || 'idle'}</Badge></span>
+                <span className="ml-3"><Badge variant={stageVariant(workflowStage)}>{{idle:'Sin iniciar',draft:'Borrador',editing:'En captura',validated:'Validado',reported:'Reportado',delivered:'Entregado'}[workflowStage || 'idle'] || workflowStage}</Badge></span>
               </DialogTitle>
               <DialogDescription>
                 Paciente: {patient?.full_name || 'N/A'} | Fecha Orden: {formatInTimeZone(order.order_date, "dd/MM/yyyy")}
@@ -333,10 +338,10 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                       const allPkgNames = studyToPackages.get(studyItem.id) || [];
                       const extraBadges = allPkgNames.filter(n => n !== groupName);
                       return (
-                        <Card key={studyItem.id} className="bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-700">
+                        <Card key={studyItem.id} className="lab-panel">
                           <CardHeader className="py-1.5 px-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <CardTitle className="text-base text-sky-700 dark:text-sky-300 flex items-center">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <CardTitle className="text-base text-primary flex flex-wrap items-center gap-y-2">
                                 <Beaker className="h-5 w-5 mr-2"/> {studyItem.name} {studyItem.clave ? `(${studyItem.clave})` : ''}
                               </CardTitle>
                               <div className="flex items-center gap-2">
@@ -415,10 +420,10 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                     <Beaker className="h-4 w-4 mr-1.5" /> Estudios individuales
                   </div>
                   {(studiesToDisplay || []).filter(s => packageGroups.orphans.includes(s.id)).map(studyItem => (
-                    <Card key={studyItem.id} className="bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-700">
+                    <Card key={studyItem.id} className="lab-panel">
                       <CardHeader className="py-1.5 px-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <CardTitle className="text-base text-sky-700 dark:text-sky-300 flex items-center">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <CardTitle className="text-base text-primary flex flex-wrap items-center gap-y-2">
                             <Beaker className="h-5 w-5 mr-2"/> {studyItem.name} {studyItem.clave ? `(${studyItem.clave})` : ''}
                           </CardTitle>
                           {(studyItem.name === 'Antibiograma' || String(studyItem.clave||'').toUpperCase() === 'ABG') && (
@@ -483,13 +488,13 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                 </div>
               )}
               
-              <Card className="bg-white dark:bg-slate-800/50">
-                <CardHeader><CardTitle className="text-lg text-sky-600 dark:text-sky-400">Estado y Validación</CardTitle></CardHeader>
+              <Card className="lab-panel">
+                <CardHeader><CardTitle className="text-lg text-primary">Estado y Validación</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   <div>
                     <Label htmlFor="orderStatus" className="text-slate-700 dark:text-slate-300">Estado de la Orden</Label>
-                    <SearchableSelect
-                      options={[
+                    <SearchableSelect popoverClassName="lab-experience lab-order-popover"
+                      id="orderStatus" options={[
                         {value:'Pendiente',label:'Pendiente'},
                         {value:'Procesando',label:'Procesando'},
                         {value:'Concluida',label:'Concluida (Resultados Parciales)'},
@@ -514,7 +519,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                     />
                   </div>
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Información adicional para el reporte</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">Úsala para aclaraciones al médico referente o al paciente (opcional).</p>
@@ -560,7 +565,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
                       </div>
                     )}
                   </div>
-                  <div className="flex gap-3 justify-end pt-2">
+                  <div className="flex flex-wrap gap-3 justify-end pt-2">
                     {abgStudy && (
                       <div className="flex items-center gap-1.5">
                         <Button variant="outline" type="button" onClick={()=> setAbgOpen(true)}>
@@ -593,7 +598,7 @@ import ErrorBoundary from '@/components/common/ErrorBoundary.jsx';
 
               {/* Ayuda de Antibiograma */}
               <Dialog open={abgHelpOpen} onOpenChange={setAbgHelpOpen}>
-                <DialogContent className="sm:max-w-2xl">
+                <DialogContent className="lab-experience lab-order-dialog sm:max-w-2xl">
                   <DialogHeader>
                     <DialogTitle>Ayuda: Captura de Antibiograma (ABG)</DialogTitle>
                     <DialogDescription>

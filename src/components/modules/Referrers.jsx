@@ -1,255 +1,105 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardFooter } from '@/components/ui/card';
-import { useToast } from "@/components/ui/use-toast";
-import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
-// Migrated off Supabase: now uses REST apiClient
+import { Loader2, Users } from 'lucide-react';
+import EmptyState from '@/components/ui/EmptyState';
 import { apiClient } from '@/lib/apiClient';
-import { logAuditEvent } from '@/lib/auditUtils';
 import { useAuth } from '@/contexts/AuthContext';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { ScrollArea } from '@/components/ui/scroll-area';
-
+import { useToast } from '@/components/ui/use-toast';
+import { Button } from '@/components/ui/button';
+import ReferrerPortalManagement from './referrers/ReferrerPortalManagement';
 import ReferrersHeader from './referrers/ReferrersHeader';
 import ReferrersTable from './referrers/ReferrersTable';
 import ReferrersCardView from './referrers/ReferrersCardView';
 import ReferrerFormDialog from './referrers/ReferrerFormDialog';
 import DeleteReferrerDialog from './referrers/DeleteReferrerDialog';
-import ReferrerPriceListPDFModal from './referrers/ReferrerPriceListPDFModal';
 import ReferrerHelpDialog from './referrers/ReferrerHelpDialog';
+import PriceListModal from './referrers/PriceListModal';
+import ReferrerPriceListPDFModal from './referrers/ReferrerPriceListPDFModal';
 
-const ensurePriceListStructure = (listaprecios) => {
-  const defaultStructure = { studies: [], packages: [] };
-  if (!listaprecios || typeof listaprecios !== 'object' || Array.isArray(listaprecios)) {
-    return defaultStructure;
-  }
-  return {
-    studies: Array.isArray(listaprecios.studies) ? listaprecios.studies : [],
-    packages: Array.isArray(listaprecios.packages) ? listaprecios.packages : [],
-  };
-};
-
-const Referrers = () => {
-  const { toast } = useToast();
+export default function Referrers() {
   const { user } = useAuth();
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  const { toast } = useToast();
   const navigate = useNavigate();
-
+  const [tab, setTab] = useState('directory');
+  const [permissions, setPermissions] = useState(null);
+  const [accessError, setAccessError] = useState('');
   const [referrers, setReferrers] = useState([]);
-  const [studies, setStudies] = useState([]);
-  const [packagesData, setPackagesData] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [currentReferrer, setCurrentReferrer] = useState(null);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [referrerToDelete, setReferrerToDelete] = useState(null);
-  const [isPriceListPDFModalOpen, setIsPriceListPDFModalOpen] = useState(false);
-  const [selectedReferrerForPDF, setSelectedReferrerForPDF] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [particularReferrer, setParticularReferrer] = useState(null);
-  const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    try {
-  const refResp = await apiClient.get('/referrers?limit=5000');
-      const referrersData = (refResp?.data || []).map(r => ({ ...r, listaprecios: ensurePriceListStructure(r.listaprecios) }));
-      setReferrers(referrersData);
-      setParticularReferrer(referrersData.find(r => r.name === 'Particular') || null);
-
-  const studiesResp = await apiClient.get('/analysis?limit=5000');
-      setStudies((studiesResp?.data || []).map(s => ({ id: s.id, name: s.name, clave: s.clave })));
-
-  const packagesResp = await apiClient.get('/packages?limit=5000');
-      setPackagesData((packagesResp?.data || []).map(p => ({ id: p.id, name: p.name })));
-
-    } catch (error) {
-      toast({ title: 'Error al cargar datos', description: error.message, variant: 'destructive' });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  const [form, setForm] = useState(undefined);
+  const [deleting, setDeleting] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [sheet, setSheet] = useState(null);
+  const [sheetData, setSheetData] = useState(null);
+  const [sheetError, setSheetError] = useState('');
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const sheetRequest = useRef(0);
   useEffect(() => {
-    if(user) {
-        fetchData();
-    }
-  }, [fetchData, user]);
-
-  const handleSave = async (referrerData) => {
-    setIsSubmitting(true);
-    const { id, ...dataToUpsert } = referrerData;
-    dataToUpsert.listaprecios = ensurePriceListStructure(dataToUpsert.listaprecios);
-
+    if (!user) return;
+    let alive = true;
+    apiClient.get('/referrers/access').then(data => { if (alive) {setPermissions(data);setAccessError('');} }).catch(e => { if(alive) setAccessError(e.message); });
+    return () => { alive = false; };
+  }, [user, refresh]);
+  useEffect(() => { const timer = setTimeout(() => {setQuery(search.trim());setPage(1);}, 300); return () => clearTimeout(timer); }, [search]);
+  useEffect(() => {
+    if (!permissions?.read) return;
+    let alive = true;
+    setLoading(true);setError('');
+    const params = new URLSearchParams({search:query,entity_type:type,page:String(page),pageSize:String(pageSize)});
+    apiClient.get(`/referrers?${params}`).then(result => {
+      if (!alive) return;
+      const count = result.page?.total || 0;
+      setReferrers(result.data || []);setTotal(count);
+      if (page > Math.max(1,Math.ceil(count/pageSize))) setPage(Math.max(1,Math.ceil(count/pageSize)));
+    }).catch(e => { if(alive) setError(e.message); }).finally(() => { if(alive) setLoading(false); });
+    return () => {alive=false;};
+  }, [permissions?.read, query, type, page, pageSize, refresh]);
+  const loadSheet = useCallback(async selected => {
+    const request = ++sheetRequest.current;
+    setSheetLoading(true);setSheetError('');
+    try { const data = await apiClient.get(`/referrers/${selected.id}/prices`); if(request===sheetRequest.current) setSheetData(data); }
+    catch(e) {if(request===sheetRequest.current) setSheetError(e.message);}
+    finally {if(request===sheetRequest.current) setSheetLoading(false);}
+  }, []);
+  const openSheet = (referrer, mode) => {setSheetData(null);setSheet({id:referrer.id,name:referrer.name,mode});loadSheet(referrer);};
+  const closeSheet = () => {sheetRequest.current++;setSheet(null);setSheetData(null);};
+  const save = async data => {
+    setBusy(true);
+    const {id,...fields} = data;
     try {
-      if (id) {
-        await apiClient.put(`/referrers/${id}`, dataToUpsert);
-        await logAuditEvent('ReferenteActualizado', { referrerId: id, name: dataToUpsert.name });
-        toast({ title: '¡Referente Actualizado!', description: 'Los datos se actualizaron con éxito.' });
-      } else {
-        const created = await apiClient.post('/referrers', dataToUpsert);
-        await logAuditEvent('ReferenteCreado', { referrerId: created.id, name: created.name });
-        toast({ title: '¡Referente Registrado!', description: 'El nuevo referente se guardó con éxito.' });
-      }
-      await fetchData();
-      setIsFormOpen(false);
-      setCurrentReferrer(null);
-    } catch (error) {
-      toast({ title: 'Error al guardar', description: error.message, variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
-    }
+      if(id) await apiClient.put(`/referrers/${id}`,fields); else await apiClient.post('/referrers',fields);
+      setForm(undefined);setRefresh(v=>v+1);toast({title:id?'Referente actualizado':'Referente registrado'});
+    } finally {setBusy(false);}
   };
-
-  const handleEdit = (referrer) => {
-    setCurrentReferrer({ ...referrer, listaprecios: ensurePriceListStructure(referrer.listaprecios) });
-    setIsFormOpen(true);
+  const remove = async () => {
+    setBusy(true);
+    try {await apiClient.delete(`/referrers/${deleting.id}`);setDeleting(null);setRefresh(v=>v+1);toast({title:'Referente eliminado'});}
+    catch(e) {toast({title:'No se pudo eliminar',description:e.status===409?'Este referente tiene órdenes o cotizaciones y se conserva para proteger su historial.':e.message,variant:'destructive'});}
+    finally {setBusy(false);}
   };
-
-  const openDeleteDialog = (referrer) => {
-    setReferrerToDelete(referrer);
-    setIsDeleteDialogOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (!referrerToDelete) return;
-    setIsSubmitting(true);
-    try {
-      await apiClient.delete(`/referrers/${referrerToDelete.id}`);
-      await logAuditEvent('ReferenteEliminado', { referrerId: referrerToDelete.id, name: referrerToDelete.name });
-      toast({ title: '¡Referente Eliminado!', description: 'El referente ha sido eliminado.', variant: 'destructive' });
-      await fetchData();
-    } catch (error) {
-      // Mapear errores del backend con mensajes claros
-      let msg = 'Error desconocido';
-      if (error?.status === 409 || error?.code === 'REFERRER_IN_USE') {
-        msg = 'No se puede eliminar: el referente está asociado a órdenes u otros registros. Desvincula esas referencias y vuelve a intentar.';
-      } else if ((error?.status === 400 && error?.code === 'REFERRER_PROTECTED') || (referrerToDelete?.name || '').toLowerCase() === 'particular') {
-        msg = "El referente 'Particular' no puede eliminarse.";
-      } else if (error?.status === 404 || error?.code === 'REFERRER_NOT_FOUND') {
-        msg = 'El referente no existe o ya fue eliminado.';
-      } else if (error?.code === '23503') {
-        // Compatibilidad con manejos anteriores basados en códigos de FK de Postgres
-        msg = 'No se puede eliminar, tiene órdenes asociadas.';
-      } else if (error?.message) {
-        msg = error.message;
-      }
-      toast({ title: 'No se pudo eliminar', description: msg, variant: 'destructive' });
-    } finally {
-      setIsDeleteDialogOpen(false);
-      setReferrerToDelete(null);
-      setIsSubmitting(false);
-    }
-  };
-  
-  const handleUpdateReferrerPrices = async (referrerId, newPriceList) => {
-    const validatedPriceList = ensurePriceListStructure(newPriceList);
-    try {
-      await apiClient.put(`/referrers/${referrerId}`, { listaprecios: validatedPriceList });
-      await logAuditEvent('ListaPreciosActualizada', { referrerId });
-      await fetchData();
-      return true;
-    } catch (error) {
-      toast({ title: 'Error', description: `No se pudo actualizar la lista de precios: ${error.message}`, variant: 'destructive' });
-      return false;
-    }
-  };
-
-  const filteredReferrers = referrers.filter(referrer => 
-    (referrer.name && referrer.name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (referrer.entity_type && referrer.entity_type.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (referrer.specialty && referrer.specialty.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (referrer.email && referrer.email.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
-
-  const handleCreateQuote = (referrerId) => {
-    navigate(`/quotes?referrerId=${referrerId}`);
-  };
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-      <ReferrerHelpDialog open={isHelpDialogOpen} onOpenChange={setIsHelpDialogOpen} />
-      <Card className="shadow-xl glass-card flex flex-col h-[calc(100vh-100px)]">
-        <ReferrersHeader
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          onNewReferrerClick={() => { setCurrentReferrer(null); setIsFormOpen(true); }}
-          onHelpClick={() => setIsHelpDialogOpen(true)}
-          isSubmitting={isSubmitting}
-        />
-        <CardContent className="flex-grow p-2 md:p-6 pt-0">
-          {isLoading ? (
-            <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin text-sky-600" /></div>
-          ) : (
-            <ScrollArea className="h-[calc(100vh-250px)]">
-              {isMobile ? (
-                <ReferrersCardView
-                  referrers={filteredReferrers}
-                  handleEdit={handleEdit}
-                  openDeleteConfirm={openDeleteDialog}
-                  openPriceListPDFModal={(referrer) => { setSelectedReferrerForPDF(referrer); setIsPriceListPDFModalOpen(true); }}
-                  studies={studies}
-                  packagesData={packagesData}
-                  onUpdateReferrerPrices={handleUpdateReferrerPrices}
-                  particularReferrer={particularReferrer}
-                  onCreateQuote={handleCreateQuote}
-                  isSubmitting={isSubmitting}
-                />
-              ) : (
-                <div className="overflow-x-auto">
-                  <ReferrersTable
-                    referrers={filteredReferrers}
-                    handleEdit={handleEdit}
-                    openDeleteConfirm={openDeleteDialog}
-                    openPriceListPDFModal={(referrer) => { setSelectedReferrerForPDF(referrer); setIsPriceListPDFModalOpen(true); }}
-                    studies={studies}
-                    packagesData={packagesData}
-                    onUpdateReferrerPrices={handleUpdateReferrerPrices}
-                    particularReferrer={particularReferrer}
-                    onCreateQuote={handleCreateQuote}
-                    isSubmitting={isSubmitting}
-                  />
-                </div>
-              )}
-            </ScrollArea>
-          )}
-        </CardContent>
-        {!isLoading && referrers.length > 0 && (
-          <CardFooter className="text-sm text-muted-foreground p-4 md:p-6 pt-0">
-            Mostrando {filteredReferrers.length} de {referrers.length} referentes.
-          </CardFooter>
-        )}
-      </Card>
-
-      <ReferrerFormDialog
-        isOpen={isFormOpen}
-        onOpenChange={setIsFormOpen}
-        referrer={currentReferrer}
-        onSave={handleSave}
-        isSubmitting={isSubmitting}
-      />
-
-      <DeleteReferrerDialog
-        isOpen={isDeleteDialogOpen}
-        onOpenChange={setIsDeleteDialogOpen}
-        referrerToDelete={referrerToDelete}
-        onConfirmDelete={confirmDelete}
-        isSubmitting={isSubmitting}
-      />
-
-      {selectedReferrerForPDF && (
-        <ReferrerPriceListPDFModal
-          isOpen={isPriceListPDFModalOpen}
-          onOpenChange={setIsPriceListPDFModalOpen}
-          referrer={selectedReferrerForPDF}
-          studies={studies}
-          packagesData={packagesData}
-        />
-      )}
-    </motion.div>
-  );
-};
-
-export default Referrers;
+  const rowProps = {referrers, permissions, onEdit:setForm, onDelete:setDeleting, onPrices:r=>openSheet(r,'prices'), onPDF:r=>openSheet(r,'pdf'), onQuote:r=>navigate(`/quotes?referrerId=${r.id}`)};
+  return <div className="lab-experience lab-page lab-referrers lab-tone-teal space-y-6">
+    <ReferrersHeader showFilters={tab==='directory'} search={search} onSearch={setSearch} type={type} onType={v=>{setType(v);setPage(1);}} permissions={permissions} onNew={()=>setForm(null)} onHelp={()=>setHelp(true)} />
+    {permissions?.manage_portal && <div className="flex flex-wrap gap-2" role="tablist" aria-label="Gestión de referentes"><Button role="tab" aria-selected={tab==='directory'} variant={tab==='directory'?'default':'outline'} onClick={()=>setTab('directory')}>Directorio</Button><Button role="tab" aria-selected={tab==='portal'} variant={tab==='portal'?'default':'outline'} onClick={()=>setTab('portal')}>Acceso a resultados</Button></div>}
+    {tab==='portal'&&permissions?.manage_portal ? <ReferrerPortalManagement/> : <>
+    {accessError ? <div className="lab-panel p-6" role="alert">No se pudieron consultar tus permisos. <Button variant="outline" onClick={()=>setRefresh(v=>v+1)}>Reintentar</Button></div> : permissions && !permissions.read ? <div className="lab-panel p-6">No tienes permiso para consultar referentes.</div> : <section className="lab-panel overflow-hidden" aria-label="Directorio de referentes">
+      <div className="lab-panel-heading flex flex-wrap items-center justify-between gap-3 p-4"><div><h2 className="font-semibold">Directorio de referentes</h2><p className="text-sm text-muted-foreground">Datos de contacto, tarifas y cotizaciones en un solo lugar.</p></div><span className="lab-status">{total} referentes</span></div>
+      {loading ? <div className="flex justify-center gap-3 p-12" role="status"><Loader2 className="h-5 w-5 animate-spin text-primary" />Cargando referentes…</div> : error ? <div className="p-8 space-y-3" role="alert"><p>No se pudo cargar el directorio. {error}</p><Button variant="outline" onClick={()=>setRefresh(v=>v+1)}>Reintentar</Button></div> : !referrers.length ? <div className="text-center p-4 space-y-3"><EmptyState icon={Users} className="lab-referrer-empty" title={query||type?'Sin coincidencias':'Aún no hay referentes'} description={query||type?'Prueba otro nombre, teléfono o tipo.':'Registra un médico o institución para gestionar sus tarifas.'}/>{(query||type)&&<Button variant="outline" onClick={()=>{setSearch('');setQuery('');setType('');setPage(1);}}>Limpiar filtros</Button>}</div> : <><div className="hidden md:block"><ReferrersTable {...rowProps}/></div><div className="md:hidden"><ReferrersCardView {...rowProps}/></div></>}
+      <div className="flex flex-wrap gap-3 justify-between items-center border-t p-4 text-sm"><span>{total ? `${(page-1)*pageSize+1}–${Math.min(page*pageSize,total)} de ${total}` : '0 referentes'}</span><div className="flex flex-wrap items-center gap-2"><label htmlFor="ref-page-size">Por página</label><select id="ref-page-size" className="rounded-md border bg-background p-2" value={pageSize} onChange={e=>{setPageSize(Number(e.target.value));setPage(1);}}>{[25,50,100].map(n=><option key={n}>{n}</option>)}</select><Button variant="outline" size="sm" disabled={page===1||loading} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span aria-live="polite">{page} / {Math.max(1,Math.ceil(total/pageSize))}</span><Button variant="outline" size="sm" disabled={page*pageSize>=total||loading} onClick={()=>setPage(p=>p+1)}>Siguiente</Button></div></div>
+    </section>}
+    </>}
+    <ReferrerFormDialog isOpen={form!==undefined} referrer={form} onOpenChange={open=>{if(!open)setForm(undefined);}} onSave={save} isSubmitting={busy}/>
+    <DeleteReferrerDialog isOpen={!!deleting} onOpenChange={open=>{if(!open&&!busy)setDeleting(null);}} referrerToDelete={deleting} onConfirmDelete={remove} isSubmitting={busy}/>
+    <ReferrerHelpDialog open={help} onOpenChange={setHelp}/>
+    {sheet?.mode==='prices'&&<PriceListModal isOpen onOpenChange={open=>{if(!open)closeSheet();}} name={sheet.name} data={sheetData} loading={sheetLoading} error={sheetError} canUpdate={permissions?.update} onRetry={()=>loadSheet(sheet)} onSaved={()=>{loadSheet(sheet);setRefresh(v=>v+1);}}/>}
+    {sheet?.mode==='pdf'&&<ReferrerPriceListPDFModal isOpen onOpenChange={open=>{if(!open)closeSheet();}} name={sheet.name} data={sheetData} loading={sheetLoading} error={sheetError} onRetry={()=>loadSheet(sheet)}/>}
+  </div>;
+}

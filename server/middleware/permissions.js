@@ -19,7 +19,8 @@ function requirePermission(module, action) {
   return async (req, res, next) => {
     try {
   if (!req.user) return next(new AppError(401,'No autenticado','UNAUTHENTICATED'));
-      // Prefer role embedded in JWT (added at login/register)
+      if(req.authToken)await require('../services/administration').refreshAccount(req);
+      // Use the current database role for authenticated requests.
       const activePool = req.tenantPool || basePool;
       const tenantKey = req.auth?.tenant_id || 'default';
       let role = (req.user.role ? String(req.user.role).trim() : '') || 'Invitado';
@@ -42,7 +43,8 @@ function requirePermission(module, action) {
       }
       req.user.role = role; // cache on request
   if (role === 'Administrador') return next();
-  const permsMap = await loadPermissions(tenantKey, activePool);
+  if (req.authToken && !req.permissionSnapshot) req.permissionSnapshot = new Map((await activePool.query('SELECT role_name, permissions FROM roles_permissions')).rows.map(r => [r.role_name, r.permissions || {}]));
+  const permsMap = req.authToken ? req.permissionSnapshot : await loadPermissions(tenantKey, activePool);
   if (process.env.DEBUG_PERMS) {
     console.log('PERM_CHECK', { uid: req.user.id, role, module, action, hasRoleEntry: permsMap.has(role) });
   }
@@ -51,10 +53,11 @@ function requirePermission(module, action) {
   if (rolePerms[module] && rolePerms[module].includes(action)) return next();
   return next(new AppError(403,'Permiso denegado','FORBIDDEN'));
     } catch (e) {
+  if(e instanceof AppError)return next(e);
   console.error('Permission check error', e);
   return next(new AppError(500,'Error verificación permisos','PERMISSION_CHECK_ERROR'));
     }
   };
 }
 
-module.exports = { requirePermission };
+module.exports = { requirePermission, invalidatePermissions: key=>permsCache.delete(key) };

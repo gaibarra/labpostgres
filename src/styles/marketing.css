@@ -1,0 +1,16 @@
+.lab-marketing{min-width:0}.lab-marketing>*{min-width:0}
+.lab-marketing input,.lab-marketing select,.lab-marketing textarea{max-width:100%;min-width:0;border:1px solid hsl(var(--border));border-radius:.65rem;background:hsl(var(--background));color:hsl(var(--foreground));padding:.6rem .75rem;font-size:.875rem}
+.lab-marketing input[type=checkbox]{width:auto;accent-color:hsl(var(--primary))}
+.lab-marketing :is(input,textarea,select):focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.lab-marketing table{width:100%;font-size:.875rem}.lab-marketing th,.lab-marketing td{padding:.85rem;text-align:left;border-bottom:1px solid hsl(var(--border));vertical-align:top}.lab-marketing th{font-weight:600;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.5)}
+.marketing-table{overflow:auto;max-width:100%}.marketing-board{display:grid;grid-template-columns:repeat(6,minmax(180px,1fr));overflow:auto;gap:.75rem}.marketing-stage{border:1px solid hsl(var(--border));border-radius:.8rem;padding:.8rem;background:hsl(var(--muted)/.3)}
+.lab-marketing [role=tablist]{display:flex;flex-wrap:wrap;gap:.4rem;height:auto}.lab-marketing [role=tab][data-state=active]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.lab-marketing :is([class*="text-theme-"],[class*="text-purple-"],[class*="text-indigo-"]){color:hsl(var(--foreground))}
+.lab-marketing button[class*="bg-gradient"],.lab-marketing button[class*="bg-purple-"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground));background-image:none}
+.lab-marketing [class*="glass-card"]{background:transparent;box-shadow:none;border:0;overflow:visible}.lab-marketing [class*="glass-card"]>div:last-child{padding:1.25rem 0}
+.lab-marketing .lab-hero,.lab-marketing .lab-hero :is(h1,p,svg){color:white}.lab-marketing .lab-hero .lab-hero-eyebrow{color:rgba(255,255,255,.8)}
+.lab-marketing [class*="bg-theme-"],.lab-marketing [class*="bg-slate-50"],.lab-marketing [class*="bg-white"]{background:hsl(var(--lab-surface))}
+.lab-marketing [class*="border-theme-"]{border-color:hsl(var(--border))}.lab-marketing [class*="bg-theme-"] button{color:hsl(var(--foreground))}
+.lab-marketing [data-radix-scroll-area-viewport]>div{min-width:0;max-width:100%}.lab-marketing [data-radix-scroll-area-viewport]{overflow-x:auto!important}
+.lab-marketing [role=dialog],.lab-marketing[role=dialog]{overflow-wrap:anywhere}
+@media(max-width:640px){.lab-marketing[role=dialog]{width:calc(100% - 1.5rem);max-height:90dvh;border-radius:1rem}.lab-marketing .marketing-table table{min-width:680px}.lab-marketing [class*="p-6"]{padding:1rem}.lab-marketing [class*="grid-cols-2"]{grid-template-columns:1fr}.lab-marketing [role=tab]{white-space:normal}.lab-marketing table{min-width:620px}}

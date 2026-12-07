@@ -20,13 +20,13 @@ const BillingReportContent = ({ data }) => {
         </TableHeader>
         <TableBody>
           {Object.entries(groupedData).map(([patientName, patientData], patientIndex) => (
-            <React.Fragment key={patientName}>
+            <React.Fragment key={patientData.name||patientName}>
               {patientData.orders.flatMap((order, orderIndex) =>
                 order.selected_items.map((item, itemIndex) => (
                   <TableRow key={`${order.folio}-${itemIndex}`}>
                     {orderIndex === 0 && itemIndex === 0 && (
                       <TableCell rowSpan={patientData.orders.reduce((acc, o) => acc + o.selected_items.length, 0)} className="align-top font-semibold text-slate-800 dark:text-slate-200">
-                        {patientName}
+                        {patientData.name||patientName}
                       </TableCell>
                     )}
                     {itemIndex === 0 && (

@@ -10,7 +10,7 @@ describe('Patients security', () => {
 });
 
 describe('Patients history cache control', () => {
-  test('admin can invalidate catalog cache on demand', async () => {
+  test('legacy invalidation remains available without warming a current-catalog cache', async () => {
     const token = await createAdminAndGetToken();
 
     const createRes = await request(app)
@@ -33,7 +33,7 @@ describe('Patients history cache control', () => {
       .post('/api/patients/history-cache/invalidate')
       .set('Authorization', `Bearer ${token}`);
     expect(firstInvalidate.status).toBe(200);
-    expect(firstInvalidate.body).toMatchObject({ cleared: true, previouslyWarm: true });
+    expect(firstInvalidate.body).toMatchObject({ cleared: true, previouslyWarm: false });
 
     const secondInvalidate = await request(app)
       .post('/api/patients/history-cache/invalidate')

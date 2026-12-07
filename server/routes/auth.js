@@ -384,8 +384,7 @@ router.use(async (_req, _res, next) => {
 });
 
 router.post('/register', validate(registerSchema), audit('register','auth_user', (req,r)=>r.locals?.newUserId, (req)=>({ email: req.body?.email })), async (req, res, next) => {
-  const { email, password, full_name, role } = req.body || {};
-  if (process.env.DEBUG_PERMS) console.log('REGISTER_BODY_ROLE', role, req.body);
+  const { email, password, full_name } = req.body || {};
   if (!email || !password) return next(new AppError(400,'Email y password requeridos','MISSING_FIELDS'));
   try {
     const hash = await bcrypt.hash(password, 10);
@@ -396,7 +395,8 @@ router.post('/register', validate(registerSchema), audit('register','auth_user',
   const user = rows[0];
   if (process.env.DEBUG_PERMS) console.log('NEW_USER', user);
     // create profile depending on schema variant
-  const effectiveRole = (role && role.toLowerCase()==='administrador') ? 'Administrador' : (role || 'Invitado');
+  // Public registration cannot grant privileges; authorized administrators assign roles.
+  const effectiveRole = 'Invitado';
   if (process.env.DEBUG_PERMS) console.log('EFFECTIVE_ROLE', effectiveRole, { PROFILE_HAS_USER_ID, PROFILE_HAS_FULL_NAME, PROFILE_HAS_FIRST_LAST });
     const nameValue = user.full_name || full_name || null;
     if (PROFILE_HAS_USER_ID && PROFILE_HAS_FULL_NAME) {
@@ -429,7 +429,7 @@ router.post('/register', validate(registerSchema), audit('register','auth_user',
 });
 
 router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req.body?.email || null, (req)=>({ email: req.body?.email })), async (req, res, next) => {
-  const { email, password } = req.body || {};
+  const { email, password, tenant: tenantSlug } = req.body || {};
   if (!email || !password) return next(new AppError(400,'Email y password requeridos','MISSING_FIELDS'));
   try {
   // Multi-tenant: buscar credenciales en master si habilitado
@@ -439,16 +439,19 @@ router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req
   if (masterPool) {
     // master users table expected: tenant_admins or a view; fallback to users in tenant DB if not found
     try {
-      const r = await masterPool.query('SELECT ta.id, ta.email, ta.password_hash, ta.tenant_id, 1 as token_version, now() as created_at FROM tenant_admins ta WHERE LOWER(ta.email)=LOWER($1) LIMIT 1', [email]);
+      const r = await masterPool.query('SELECT ta.id, ta.email, ta.password_hash, ta.tenant_id, 1 as token_version, now() as created_at FROM tenant_admins ta JOIN tenants t ON t.id=ta.tenant_id WHERE LOWER(ta.email)=LOWER($1) AND ($2::text IS NULL OR lower(t.slug)=lower($2)) LIMIT 2', [email,tenantSlug||null]);
+      if(r.rows.length>1)throw new AppError(400,'Usa el enlace de acceso de tu laboratorio para identificarlo.','TENANT_REQUIRED');
       rows = r.rows;
       if (rows[0]) tenantId = rows[0].tenant_id;
       if (process.env.DEBUG_AUTH) console.log('[LOGIN][MASTER_MATCH]', { email, tenantId, found: !!rows[0] });
     } catch (e) {
+      if(e instanceof AppError)throw e;
       console.warn('[AUTH][MT] fallo consulta tenant_admins, usando tabla users tenant:', e.message);
     }
   }
   if (!rows || rows.length === 0) {
   loginSource = 'tenant';
+  if(MULTI_TENANT_ENABLED){const target=tenantSlug?(await masterPool.query('SELECT id FROM tenants WHERE lower(slug)=lower($1) AND status=\'active\'',[tenantSlug])).rows[0]:await resolveDefaultTenantMeta();if(!target)throw new AppError(401,'No se pudo identificar el laboratorio.','TENANT_REQUIRED');tenantId=target.id;req.tenantPool=await require('../services/tenantResolver').getTenantPool(tenantId);}
   const r2 = await activePool(req).query('SELECT id, email, password_hash, full_name, token_version, created_at FROM users WHERE LOWER(email)=LOWER($1)', [email]);
     rows = r2.rows;
     if (process.env.DEBUG_AUTH) console.log('[LOGIN][TENANT_FALLBACK]', { email, found: !!rows[0] });
@@ -504,7 +507,7 @@ router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req
         }
       } catch (syncErr) {
         console.warn('[AUTH][MT] No se pudo sincronizar usuario en tenant', syncErr.message);
-        role = 'Administrador'; // fallback generoso para no bloquear
+        throw new AppError(503,'No fue posible verificar el acceso al laboratorio.','TENANT_AUTH_UNAVAILABLE');
       }
     } else {
       // Camino single-tenant existente
@@ -519,6 +522,11 @@ router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req
         role = profileRows[0]?.role || role;
       }
     }
+  const sessionDb=tenantId?await require('../services/tenantResolver').getTenantPool(tenantId):activePool(req);
+  const account=await require('../services/administration').account(sessionDb,effectiveUserId);
+  if(!account||!account.is_active)return next(new AppError(401,'La cuenta no está activa. Contacta al administrador.','ACCOUNT_INACTIVE'));
+  role=account.role;user.token_version=account.token_version;req.tenantPool=sessionDb;
+  await sessionDb.query('UPDATE users SET last_login_at=now() WHERE id=$1',[effectiveUserId]);
   const jti = (Date.now().toString(36) + Math.random().toString(36).slice(2,10));
   const payload = { id: effectiveUserId, email: user.email, role, jti, tv: user.token_version };
   if (tenantId) payload.tenant_id = tenantId;
@@ -540,6 +548,7 @@ router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req
   try { await touchTenantAdminLogin(tenantId, user.email); } catch (_) {}
   res.json({ user: { id: payload.id, email: user.email, full_name: user.full_name, created_at: user.created_at, role, token_version: user.token_version, tenant_id: tenantId }, token });
   } catch (e) {
+  if(e instanceof AppError)return next(e);
   // Logging detallado si DEBUG_AUTH
   if (process.env.DEBUG_AUTH) console.error('[LOGIN_ERROR]', { message: e.message, code: e.code, stack: e.stack });
   else console.error('[LOGIN_ERROR]', e.message);
@@ -552,6 +561,16 @@ router.post('/login', validate(loginSchema), audit('login','auth_user', req=>req
   }
 });
 
+async function resolvePublicTenant(req) {
+  if(!MULTI_TENANT_ENABLED)return;
+  const slug=req.body?.tenant;
+  if(slug!==undefined&&(typeof slug!=='string'||!/^[a-z0-9_-]{1,60}$/i.test(slug)))throw new AppError(400,'Laboratorio no válido.','TENANT_REQUIRED');
+  const target=slug?(await masterPool.query("SELECT id,slug FROM tenants WHERE lower(slug)=lower($1) AND status='active'",[slug])).rows[0]:await resolveDefaultTenantMeta();
+  if(!target)throw new AppError(400,'Utiliza el enlace de acceso de tu laboratorio.','TENANT_REQUIRED');
+  req.tenantPool=await require('../services/tenantResolver').getTenantPool(target.id);
+  req.publicTenantId=target.id;req.publicTenantSlug=target.slug;
+}
+
 router.post('/forgot-password', audit('forgot_password','auth_user', () => null, (req) => ({ email: req.body?.email ? String(req.body.email).toLowerCase() : null })), async (req, res, next) => {
   const emailRaw = (req.body?.email || '').trim();
   if (!emailRaw) return next(new AppError(400, 'Email requerido', 'EMAIL_REQUIRED'));
@@ -559,6 +578,7 @@ router.post('/forgot-password', audit('forgot_password','auth_user', () => null,
   let previewToken;
   let deliveryInfo;
   try {
+    await resolvePublicTenant(req);
     const { rows } = await activePool(req).query('SELECT id, email FROM users WHERE LOWER(email)=LOWER($1) LIMIT 1', [normalizedEmail]);
     const user = rows[0];
     if (user) {
@@ -574,7 +594,7 @@ router.post('/forgot-password', audit('forgot_password','auth_user', () => null,
       );
       const labName = await getLabName(req);
       const baseUrl = resolveAppBaseUrl();
-      const resetLink = `${baseUrl}/reset-password?token=${rawToken}&email=${encodeURIComponent(user.email)}`;
+      const resetLink = `${baseUrl}/reset-password?tenant=${encodeURIComponent(req.publicTenantSlug||'')}&token=${rawToken}&email=${encodeURIComponent(user.email)}`;
       deliveryInfo = await sendPasswordResetEmail({ to: user.email, link: resetLink, labName });
     } else {
       // Evitar revelar si existe el correo
@@ -584,7 +604,7 @@ router.post('/forgot-password', audit('forgot_password','auth_user', () => null,
     if (deliveryInfo) response.delivered = deliveryInfo.delivered;
     if (shouldExposePreviewToken() && previewToken) {
       response.previewToken = previewToken;
-      response.previewLink = `${resolveAppBaseUrl()}/reset-password?token=${previewToken}&email=${encodeURIComponent(emailRaw)}`;
+      response.previewLink = `${resolveAppBaseUrl()}/reset-password?tenant=${encodeURIComponent(req.publicTenantSlug||'')}&token=${previewToken}&email=${encodeURIComponent(emailRaw)}`;
     }
     return res.json(response);
   } catch (error) {
@@ -599,6 +619,7 @@ router.post('/reset-password', audit('reset_password','auth_user', () => null, (
   if (!token || !password) return next(new AppError(400, 'Token y contraseña requeridos', 'RESET_TOKEN_REQUIRED'));
   if (password.length < 6) return next(new AppError(400, 'La contraseña debe tener al menos 6 caracteres.', 'PASSWORD_TOO_SHORT'));
   try {
+    await resolvePublicTenant(req);
     const tokenHash = hashToken(token);
     const { rows } = await activePool(req).query(
       'SELECT id, user_id FROM password_reset_tokens WHERE token_hash=$1 AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC LIMIT 1',
@@ -608,6 +629,7 @@ router.post('/reset-password', audit('reset_password','auth_user', () => null, (
     if (!record) return next(new AppError(400, 'Token inválido o expirado', 'RESET_TOKEN_INVALID'));
     const newHash = await bcrypt.hash(password, 10);
     await activePool(req).query('UPDATE users SET password_hash=$1, token_version=COALESCE(token_version,1)+1 WHERE id=$2', [newHash, record.user_id]);
+    if(req.publicTenantId){const email=(await activePool(req).query('SELECT email FROM users WHERE id=$1',[record.user_id])).rows[0]?.email;if(email)await masterPool.query('UPDATE tenant_admins SET password_hash=$1 WHERE tenant_id=$2 AND lower(email)=lower($3)',[newHash,req.publicTenantId,email]);}
     await activePool(req).query('UPDATE password_reset_tokens SET used_at=now() WHERE id=$1', [record.id]);
     await activePool(req).query('DELETE FROM password_reset_tokens WHERE user_id=$1 AND (used_at IS NOT NULL OR expires_at < now())', [record.user_id]).catch(() => {});
     return res.json({ success: true });
@@ -709,4 +731,5 @@ router.post('/logout', authMiddleware, ensureTenantPool, audit('logout','auth_to
   } catch (e) { next(new AppError(500,'Error cerrando sesión','LOGOUT_FAIL')); }
 });
 
+router.closeAuthResources = async () => { if (masterPool) { const active = masterPool; masterPool = null; await active.end(); } };
 module.exports = router;

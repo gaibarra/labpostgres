@@ -10,7 +10,7 @@ describe('Quotes smoke', () => {
     token = await createAdminAndGetToken();
   });
 
-  test('create/send/accept quote flow', async () => {
+  test('create/emit/register delivery/accept quote flow', async () => {
     const { rows } = await pool.query("SELECT to_regclass('public.quotes') AS exists");
     if (!rows[0]?.exists) return; // skip if migration not applied
 
@@ -46,6 +46,10 @@ describe('Quotes smoke', () => {
         quote_number: `COT-${Date.now()}`,
         referring_entity_id: refRes.body.id,
         status: 'Borrador',
+        recipient: {name:'Institución de prueba',type:'Institución pública'},
+        subject:'Estudios de laboratorio',responsible_name:'Responsable comercial',
+        expires_at:new Date(Date.now()+86400000).toISOString(),
+        conditions:{payment:'Pago de contado',scope:'Estudios cotizados'},
         items: [
           {
             item_type: 'study',
@@ -60,16 +64,18 @@ describe('Quotes smoke', () => {
     expect(quoteRes.status).toBe(201);
     expect(quoteRes.body.items.length).toBe(1);
 
+    const emitRes = await request(app).post(`/api/quotes/${quoteRes.body.id}/emit`).set('Authorization', `Bearer ${token}`).send({expected_version:quoteRes.body.lock_version});
+    expect(emitRes.status).toBe(200);
     const sendRes = await request(app)
       .post(`/api/quotes/${quoteRes.body.id}/send`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ reason: 'test' });
+      .send({expected_version:emitRes.body.lock_version,person:'Contacto',channel:'Oficio',reference:'ENV-1'});
     expect(sendRes.status).toBe(200);
     expect(sendRes.body.status).toBe('Enviada');
 
     const acceptRes = await request(app)
       .post(`/api/quotes/${quoteRes.body.id}/accept`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`).send({expected_version:sendRes.body.lock_version,person:'Contacto',channel:'Oficio',reference:'ACE-1'});
     expect(acceptRes.status).toBe(200);
     expect(acceptRes.body.status).toBe('Aceptada');
 
@@ -77,6 +83,6 @@ describe('Quotes smoke', () => {
       .get(`/api/quotes/${quoteRes.body.id}/versions`)
       .set('Authorization', `Bearer ${token}`);
     expect(versionsRes.status).toBe(200);
-    expect(Array.isArray(versionsRes.body.versions)).toBe(true);
+    expect(Array.isArray(versionsRes.body)).toBe(true);
   });
 });

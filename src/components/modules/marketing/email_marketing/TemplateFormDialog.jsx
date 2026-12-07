@@ -37,7 +37,7 @@ const TemplateFormDialog = ({ isOpen, onOpenChange, onSave, mode, initialData })
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh]">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-2xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle>{mode === 'new' ? 'Nueva Plantilla de Email' : 'Editar Plantilla'}</DialogTitle>
             <DialogDescription className="sr-only">
@@ -80,7 +80,7 @@ const TemplateFormDialog = ({ isOpen, onOpenChange, onSave, mode, initialData })
                         let gObj = null;
                         let md = raw;
                         if (raw.startsWith('{')) {
-                          try { gObj = JSON.parse(raw); } catch {}
+                          try { gObj = JSON.parse(raw); } catch { /* keep editable text when JSON is incomplete */ }
                         }
                         if (gObj) {
                           const secs = (gObj.sections||[]).map(s=>`\n\n${s.heading.toUpperCase()}\n${s.content}`).join('');
@@ -104,7 +104,7 @@ const TemplateFormDialog = ({ isOpen, onOpenChange, onSave, mode, initialData })
                     <div className="mt-3 p-3 rounded border bg-white dark:bg-slate-900 prose prose-sm max-w-none overflow-y-auto max-h-64">
                       {(() => {
                         const raw = currentTemplate.guide || guidePreview || '';
-                        let gObj=null; if (raw.startsWith('{')) { try { gObj=JSON.parse(raw); } catch {} }
+                        let gObj=null; if (raw.startsWith('{')) { try { gObj=JSON.parse(raw); } catch { /* keep editable text when JSON is incomplete */ } }
                         if (gObj) {
                           return (
                             <div>

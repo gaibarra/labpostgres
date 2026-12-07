@@ -1,171 +1,29 @@
 import React from 'react';
-import { motion } from 'framer-motion';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-    DollarSign,
-    TrendingUp,
-    Clock,
-    Trophy,
-    Sparkles
-} from 'lucide-react';
+import { Wallet, Banknote, CreditCard, Receipt } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 
-/**
- * Panel de KPIs de valor agregado
- * @param {Object} props
- * @param {Object} props.stats - Estadísticas del hook useDashboardStats
- * @param {boolean} props.isLoading - Estado de carga
- */
-export function ValueKPIs({ stats = {}, isLoading = false }) {
-    const {
-        revenueToday = 0,
-        revenueWeek = 0,
-        avgDeliveryTimeHours,
-        conversionRate = 0,
-        topStudies = []
-    } = stats;
-
-    const formatCurrency = (value) => {
-        return new Intl.NumberFormat('es-MX', {
-            style: 'currency',
-            currency: 'MXN',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0
-        }).format(value);
-    };
-
-    const formatTime = (hours) => {
-        if (hours === null || hours === undefined) return '—';
-        const h = parseFloat(hours);
-        if (h < 1) return `${Math.round(h * 60)} min`;
-        if (h < 24) return `${h.toFixed(1)} hrs`;
-        return `${(h / 24).toFixed(1)} días`;
-    };
-
-    const kpis = [
-        {
-            id: 'revenue-today',
-            title: 'Ingresos Hoy',
-            value: formatCurrency(revenueToday),
-            icon: DollarSign,
-            color: 'text-emerald-500',
-            bgColor: 'bg-emerald-50 dark:bg-emerald-900/20'
-        },
-        {
-            id: 'revenue-week',
-            title: 'Ingresos Semana',
-            value: formatCurrency(revenueWeek),
-            icon: TrendingUp,
-            color: 'text-sky-500',
-            bgColor: 'bg-sky-50 dark:bg-sky-900/20'
-        },
-        {
-            id: 'delivery-time',
-            title: 'Tiempo Promedio',
-            value: formatTime(avgDeliveryTimeHours),
-            subtitle: 'de entrega',
-            icon: Clock,
-            color: 'text-amber-500',
-            bgColor: 'bg-amber-50 dark:bg-amber-900/20'
-        },
-        {
-            id: 'conversion',
-            title: 'Tasa Conversión',
-            value: `${conversionRate}%`,
-            subtitle: 'completadas',
-            icon: Trophy,
-            color: 'text-violet-500',
-            bgColor: 'bg-violet-50 dark:bg-violet-900/20'
-        }
-    ];
-
-    if (isLoading) {
-        return (
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-base">
-                        <Sparkles className="mr-2 h-5 w-5 text-amber-500" />
-                        Métricas de Valor
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                        {[1, 2, 3, 4].map(i => (
-                            <div key={i} className="animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800 p-4">
-                                <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-700 mb-2" />
-                                <div className="h-6 w-16 rounded bg-slate-200 dark:bg-slate-700" />
-                            </div>
-                        ))}
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    return (
-        <Card className="border-slate-200/70 dark:border-slate-700/60">
-            <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between text-base">
-                    <span className="flex items-center">
-                        <Sparkles className="mr-2 h-5 w-5 text-amber-500" />
-                        Métricas de Valor
-                    </span>
-                    {topStudies.length > 0 && (
-                        <span className="text-xs font-normal text-muted-foreground">
-                            Top: {topStudies[0]?.study_name?.slice(0, 20) || '—'}
-                        </span>
-                    )}
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    {kpis.map((kpi, idx) => (
-                        <motion.div
-                            key={kpi.id}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: idx * 0.1, duration: 0.3 }}
-                            className={`rounded-xl p-4 ${kpi.bgColor}`}
-                        >
-                            <div className="flex items-center justify-between mb-1">
-                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                                    {kpi.title}
-                                </span>
-                                <kpi.icon className={`h-4 w-4 ${kpi.color}`} />
-                            </div>
-                            <div className="text-xl font-bold text-slate-900 dark:text-slate-50">
-                                {kpi.value}
-                            </div>
-                            {kpi.subtitle && (
-                                <div className="text-xs text-muted-foreground">
-                                    {kpi.subtitle}
-                                </div>
-                            )}
-                        </motion.div>
-                    ))}
-                </div>
-
-                {/* Top estudios */}
-                {topStudies.length > 0 && (
-                    <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
-                        <h4 className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
-                            Estudios más solicitados (último mes)
-                        </h4>
-                        <div className="flex flex-wrap gap-2">
-                            {topStudies.slice(0, 5).map((study, idx) => (
-                                <span
-                                    key={idx}
-                                    className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300"
-                                >
-                                    {study.study_name?.slice(0, 25) || 'Sin nombre'}
-                                    <span className="ml-1.5 text-slate-500">{study.count}</span>
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
+export function ValueKPIs({ finance, isLoading = false, days = 30 }) {
+  const money = value => value == null ? '—' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: finance?.currency || 'MXN' }).format(value);
+  const values = [
+    ['Importe de órdenes', finance?.orderAmount, `Últimos ${days} días · sin canceladas`, '/finance/income-report'],
+    ['Cobros de hoy', finance?.collectionsToday, 'Anticipos y pagos registrados', '/finance/cash-flow'],
+    ['Cobros del periodo', finance?.collectionsPeriod, `Últimos ${days} días`, '/finance/cash-flow'],
+    ['Saldo pendiente total', finance?.outstandingBalance, 'Todas las fechas · sin canceladas', '/finance/accounts-receivable']
+  ];
+  const visuals = [['blue', Receipt], ['emerald', Banknote], ['teal', Wallet], ['amber', CreditCard]];
+  return <Card className="lab-panel lab-tone-emerald"><CardHeader className="lab-panel-heading"><CardTitle className="text-lg">Resumen financiero</CardTitle></CardHeader>
+    <CardContent>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {values.map(([label, value, description, to], index) => { const [tone, Icon] = visuals[index]; return <Link key={label} to={to} className={`lab-kpi lab-lift lab-tone-${tone}`}>
+          <span className="lab-icon mb-3"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="lab-kpi-value my-1 break-words text-2xl font-semibold">{isLoading ? 'Cargando…' : money(value)}</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
+        </Link>; })}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">Moneda: {finance?.currency || '—'}. Los anticipos se atribuyen a la fecha de la orden; los pagos adicionales, a su fecha de pago. No incluye órdenes canceladas.</p>
+    </CardContent>
+  </Card>;
 }
-
 export default ValueKPIs;

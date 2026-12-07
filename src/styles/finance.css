@@ -1,0 +1,13 @@
+.lab-finance{min-width:0}.lab-finance>*{min-width:0}
+.lab-finance input,.lab-finance select,.lab-finance textarea{max-width:100%;min-width:0;border:1px solid hsl(var(--border));border-radius:.6rem;background:hsl(var(--background));color:hsl(var(--foreground));padding:.6rem .75rem;font-size:.875rem}
+.lab-finance select:focus-visible,.lab-finance input:focus-visible,.lab-finance textarea:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.lab-finance table{width:100%;font-size:.875rem}.lab-finance th,.lab-finance td{padding:.85rem;text-align:left;border-bottom:1px solid hsl(var(--border))}.lab-finance th{color:hsl(var(--muted-foreground));font-weight:600;background:hsl(var(--muted)/.5)}.lab-finance td.money,.lab-finance th.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lab-finance .finance-table{overflow:auto;max-width:100%}.lab-finance-dialog>*{min-width:0}
+.lab-finance-legacy>div>div>div:first-child[class*="bg-gradient"]{background:linear-gradient(110deg,#115e59,#0e7490,#1d4ed8);color:white;border-radius:1rem 1rem 0 0}
+.lab-finance-legacy [class*="glass-card"]{box-shadow:none;background:hsl(var(--lab-surface));border-radius:1rem}
+.lab-finance :is([class*="text-purple-"],[class*="text-blue-"],[class*="text-green-"],[class*="text-sky-"],[class*="text-indigo-"],[class*="text-cyan-"]){color:hsl(var(--primary))}
+.lab-finance button[class*="bg-gradient"],.lab-finance button[class*="bg-sky-"],.lab-finance button[class*="bg-green-"]{background:hsl(var(--primary));color:hsl(var(--primary-foreground));background-image:none}
+.lab-finance [role=tablist]{display:flex;flex-wrap:wrap;height:auto;gap:.3rem}.lab-finance [role=tab][data-state=active]{background:hsl(var(--primary));color:hsl(var(--primary-foreground))}
+.lab-finance input[type=checkbox]{accent-color:hsl(var(--primary))}
+.dark .lab-finance [class*="text-gray-"],.dark .lab-finance [class*="text-slate-700"]{color:hsl(var(--foreground))}
+@media(max-width:640px){.lab-finance .finance-table table{min-width:620px}.lab-finance-dialog{width:calc(100% - 1.5rem);border-radius:1rem}.lab-finance [class*="p-6"]{padding:1rem}}

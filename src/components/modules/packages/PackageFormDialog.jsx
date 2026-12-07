@@ -5,9 +5,9 @@ import PackageForm from './PackageForm';
 const PackageFormDialog = ({ isOpen, onOpenChange, currentPackage, onSubmit, availableStudies, availablePackagesForSelection, initialPackageForm, isSubmitting }) => {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-4xl bg-slate-50 dark:bg-slate-900">
+      <DialogContent className="lab-experience lab-package-dialog lab-panel sm:max-w-4xl bg-card">
         <DialogHeader>
-          <DialogTitle className="text-sky-700 dark:text-sky-400">{currentPackage.id ? 'Editar Paquete' : 'Crear Nuevo Paquete'}</DialogTitle>
+          <DialogTitle className="text-primary">{currentPackage.id ? 'Editar Paquete' : 'Crear Nuevo Paquete'}</DialogTitle>
           <DialogDescription>
             Define un nuevo paquete de estudios o modifica uno existente.
           </DialogDescription>

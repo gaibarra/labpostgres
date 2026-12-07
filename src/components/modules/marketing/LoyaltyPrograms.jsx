@@ -1,5 +1,10 @@
+import { Lookup } from './CRM';
+import { MarketingDialog, MarketingError, Field } from './shared/MarketingUI';
+import { SectionHero } from '@/components/ui/section-hero';
+import { Link } from 'react-router-dom';
+import '@/styles/marketing.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion } from 'framer-motion';
-import { Award, PlusCircle, Edit3, Users, Settings, Star, Trash2, Info, Loader2 } from 'lucide-react';
+import { PlusCircle, Edit3, Users, Settings, Star, Trash2, Info, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { logAuditEvent } from '@/lib/auditUtils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -41,6 +46,7 @@ const LoyaltyPrograms = () => {
   const [levelFormMode, setLevelFormMode] = useState('new');
   const [editingProgramIdForLevel, setEditingProgramIdForLevel] = useState(null);
   
+  const [enrolling,setEnrolling]=useState(false),[enrollment,setEnrollment]=useState({program_id:'',patient_id:null,current_level_id:null}),[enrollError,setEnrollError]=useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
   const loadData = useCallback(async () => {
@@ -202,11 +208,11 @@ const LoyaltyPrograms = () => {
           <>
             <div className="flex justify-between items-center mb-4">
               <Input placeholder="Buscar participantes..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="max-w-sm bg-white dark:bg-theme-davy-dark/50 border-theme-powder dark:border-theme-davy" />
-              <Button onClick={() => toast({title: "🚧 Próximamente", description: "La gestión manual de participantes estará disponible pronto."})} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white"><PlusCircle className="mr-2 h-4 w-4" /> Añadir Participante</Button>
+              <Button onClick={()=>{setEnrollment({program_id:'',patient_id:null,current_level_id:null});setEnrollError('');setEnrolling(true);}} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white"><PlusCircle className="mr-2 h-4 w-4" /> Añadir Participante</Button>
             </div>
             <ScrollArea className="h-[400px] rounded-md border border-theme-powder dark:border-theme-davy">
               <Table>
-                <TableHeader><TableRow><TableHead>Nombre Participante</TableHead><TableHead>Programa</TableHead><TableHead>Nivel Actual</TableHead><TableHead>Puntos</TableHead><TableHead>Fecha Unión</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Nombre Participante</TableHead><TableHead>Programa</TableHead><TableHead>Nivel Actual</TableHead><TableHead>Beneficio</TableHead><TableHead>Fecha Unión</TableHead></TableRow></TableHeader>
                 <TableBody>
                    {isLoading ? (
                     <TableRow><TableCell colSpan={5} className="text-center py-8"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
@@ -214,7 +220,7 @@ const LoyaltyPrograms = () => {
                     <TableRow key={p.id}>
                       <TableCell>{p.participant_name}</TableCell>
                       <TableCell>{p.program?.name || 'N/A'}</TableCell>
-                      <TableCell>{p.level?.name || 'N/A'}</TableCell><TableCell>{p.points}</TableCell>
+                      <TableCell>{p.level?.name || 'N/A'}</TableCell><TableCell>Según programa</TableCell>
                       <TableCell>{p.join_date ? format(parseISO(p.join_date), 'dd/MM/yy') : 'N/A'}</TableCell>
                     </TableRow>
                   )) : <TableRow><TableCell colSpan={5} className="text-center">No hay participantes registrados.</TableCell></TableRow>}
@@ -234,17 +240,10 @@ const LoyaltyPrograms = () => {
   };
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="space-y-6">
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="lab-experience lab-tone-teal lab-page lab-marketing space-y-6">
+      <Button variant="ghost" asChild><Link to="/marketing">← Marketing y crecimiento</Link></Button>
       <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-theme-celestial/20 via-theme-powder/20 to-theme-periwinkle/20 dark:from-theme-celestial/30 dark:via-theme-powder/30 dark:to-theme-periwinkle/30 p-6">
-          <div className="flex items-center">
-            <Award className="h-10 w-10 mr-4 text-theme-celestial dark:text-theme-celestial-light" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-theme-midnight dark:text-theme-powder">Programas de Lealtad</CardTitle>
-              <CardDescription className="text-theme-davy dark:text-theme-powder/80">Fideliza a tus pacientes y referentes con programas de recompensas.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <SectionHero eyebrow="CRECIMIENTO DEL LABORATORIO" title="Fidelización y relaciones"><p className="lab-hero-description">Administra programas, beneficios y participantes para mantener relaciones duraderas.</p></SectionHero>
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={(newTab) => { setActiveTab(newTab); setSearchTerm(''); }} className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
@@ -258,7 +257,7 @@ const LoyaltyPrograms = () => {
       </Card>
 
       <Dialog open={isProgramFormOpen} onOpenChange={(isOpen) => { setIsProgramFormOpen(isOpen); if (!isOpen) setCurrentProgram(initialProgramForm); }}>
-        <DialogContent className="sm:max-w-3xl max-h-[90vh]">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-3xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle>{programFormMode === 'new' ? 'Nuevo Programa de Lealtad' : 'Editar Programa'}</DialogTitle>
             <DialogDescription className="sr-only">
@@ -334,7 +333,7 @@ const LoyaltyPrograms = () => {
       </Dialog>
 
       <Dialog open={isLevelFormOpen} onOpenChange={(isOpen) => { setIsLevelFormOpen(isOpen); if (!isOpen) { setCurrentLevel(initialLevelForm); setEditingProgramIdForLevel(null); } }}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{levelFormMode === 'new' ? 'Nuevo Nivel de Lealtad' : 'Editar Nivel'}</DialogTitle>
             <DialogDescription className="sr-only">
@@ -355,7 +354,8 @@ const LoyaltyPrograms = () => {
         </DialogContent>
       </Dialog>
 
-    </motion.div>
+    {enrolling&&<MarketingDialog title="Añadir participante" description="Vincula un paciente existente con un programa activo. Los beneficios se aplican según las reglas del programa." onClose={()=>setEnrolling(false)} busy={isLoading} dirty={!!enrollment.patient_id||!!enrollment.program_id}><form className="space-y-4" onSubmit={async e=>{e.preventDefault();setIsLoading(true);setEnrollError('');try{await apiClient.post('/marketing/loyalty/participants',enrollment);setEnrolling(false);loadData();}catch(error){setEnrollError(error.message);}finally{setIsLoading(false);}}}>{enrollError&&<MarketingError error={enrollError}/>}<Lookup kind="patient" label="Paciente" value={enrollment.patient_id} onChange={patient_id=>setEnrollment({...enrollment,patient_id})}/><Field label="Programa activo"><select required value={enrollment.program_id} onChange={e=>setEnrollment({...enrollment,program_id:e.target.value,current_level_id:null})}><option value="">Selecciona un programa</option>{programs.filter(p=>p.status==='Activo').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Nivel inicial"><select value={enrollment.current_level_id||''} onChange={e=>setEnrollment({...enrollment,current_level_id:e.target.value||null})}><option value="">Sin nivel asignado</option>{programs.find(p=>p.id===enrollment.program_id)?.levels?.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></Field><Button type="submit" disabled={isLoading||!enrollment.patient_id}>Registrar participante</Button></form></MarketingDialog>}
+      </motion.div>
   );
 };
 

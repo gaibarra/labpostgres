@@ -1,3 +1,3 @@
 export { QuickActions } from './QuickActions';
-export { StatusDonutChart } from './StatusDonutChart';
+export { StatusBreakdown } from './StatusBreakdown';
 export { ValueKPIs } from './ValueKPIs';

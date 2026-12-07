@@ -95,7 +95,7 @@ const ForgotPasswordPage = () => {
             </form>
           </CardContent>
           <CardFooter className="flex flex-col items-center space-y-3 pt-6">
-            <Link to="/login" className="text-sm text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300 transition-colors flex items-center">
+            <Link to={`/login?tenant=${encodeURIComponent(new URLSearchParams(window.location.search).get('tenant')||'')}`}  className="text-sm text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300 transition-colors flex items-center">
               <ArrowLeft size={16} className="mr-1" />
               Volver a Iniciar Sesión
             </Link>

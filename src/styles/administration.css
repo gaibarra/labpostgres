@@ -1,0 +1,18 @@
+.lab-admin .lab-panel{border-width:1px}
+.lab-admin-field{display:flex;flex-direction:column;gap:.5rem;min-width:0;font-size:.875rem;font-weight:500}
+.lab-admin select,.lab-admin-dialog select,.lab-admin textarea,.lab-admin-dialog textarea{border:1px solid hsl(var(--border));background:hsl(var(--background));color:hsl(var(--foreground));border-radius:.6rem;padding:.6rem .75rem;max-width:100%;min-width:0;font-size:.875rem}
+.lab-admin textarea,.lab-admin-dialog textarea{resize:vertical}
+.lab-admin select:focus-visible,.lab-admin textarea:focus-visible,.lab-admin-dialog select:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.lab-admin-dialog>*{min-width:0}
+.lab-admin-table{width:100%;font-size:.875rem}.lab-admin-table th,.lab-admin-table td{text-align:left;padding:1rem;overflow-wrap:anywhere}.lab-admin-table th{font-size:.75rem;color:hsl(var(--muted-foreground));background:hsl(var(--muted)/.5)}.lab-admin-table td{border-top:1px solid hsl(var(--border))}.lab-admin-table tr:hover td{background:hsl(var(--muted)/.25)}
+.lab-admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.lab-admin-save{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;padding:1rem;border-top:1px solid hsl(var(--border))}
+.lab-admin .lab-admin-settings [class*="text-blue-"],.lab-admin .lab-admin-settings [class*="text-purple-"],.lab-admin .lab-admin-settings [class*="text-indigo-"]{color:hsl(var(--primary))}
+.lab-admin-settings [data-radix-scroll-area-viewport]{max-height:none}
+.lab-admin-status{display:inline-flex;border-radius:999px;padding:.25rem .65rem;font-size:.75rem;background:hsl(var(--primary)/.1);color:hsl(var(--primary));font-weight:600}
+.lab-admin-status[data-inactive="true"]{color:hsl(var(--muted-foreground));background:hsl(var(--muted))}
+.dark .lab-admin .text-destructive,.dark .lab-admin-dialog .text-destructive{color:#f87171}
+@media(max-width:640px){.lab-admin-grid{grid-template-columns:minmax(0,1fr)}.lab-admin-save>div{width:100%}.lab-admin-save button{flex:1}.lab-admin-table th,.lab-admin-table td{padding:.7rem}}
+
+.lab-admin input[type=checkbox],.lab-admin-dialog input[type=checkbox]{accent-color:hsl(var(--primary));width:1rem;height:1rem;flex-shrink:0}
+.lab-role-tag{font-size:.75rem;border-radius:999px;padding:.25rem .6rem;background:hsl(var(--primary)/.1);color:hsl(var(--primary))}.lab-role-tag[data-color=blue]{background:#dbeafe;color:#1e40af}.lab-role-tag[data-color=violet]{background:#ede9fe;color:#5b21b6}.lab-role-tag[data-color=amber]{background:#fef3c7;color:#92400e}.lab-role-tag[data-color=slate]{background:#e2e8f0;color:#334155}

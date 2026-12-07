@@ -73,7 +73,7 @@ const LoginPage = () => {
               ¡Bienvenido de Vuelta!
             </CardTitle>
             <CardDescription className="text-slate-600 dark:text-slate-400">
-              Ingresa tus credenciales para acceder.  </CardDescription>
+              {new URLSearchParams(window.location.search).get('tenant') ? `Acceso al laboratorio ${new URLSearchParams(window.location.search).get('tenant')}.` : 'Ingresa tus credenciales para acceder.'}  </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -126,7 +126,7 @@ const LoginPage = () => {
             </form>
           </CardContent>
           <CardFooter className="flex flex-col items-center space-y-3 pt-6">
-             <Link to="/forgot-password" className="text-sm text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 transition-colors">
+             <Link to={`/forgot-password${window.location.search}`} className="text-sm text-sky-600 hover:text-sky-700 dark:text-sky-400 dark:hover:text-sky-300 transition-colors">
               ¿Olvidaste tu contraseña?
             </Link>
           </CardFooter>

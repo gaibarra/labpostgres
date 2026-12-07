@@ -1,150 +1,31 @@
-import React, { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CreditCard, ShoppingCart, Banknote, FileText, FlaskConical, Percent, ArrowRight, LineChart, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { motion } from 'framer-motion';
-import { LineChart, CreditCard, FileSpreadsheet, Percent, Banknote, DollarSign, ShoppingCart, HelpCircle, FileBarChart } from 'lucide-react';
-import { useToast } from "@/components/ui/use-toast";
-import { useNavigate } from 'react-router-dom';
-import FinanceHelpDialog from '@/components/modules/finance/FinanceHelpDialog';
-
-const FinanceFeatureCard = ({ icon: Icon, title, description, comingSoon = true, path }) => {
-  const { toast } = useToast();
-  const navigate = useNavigate();
-
-  const handleClick = () => {
-    if (comingSoon) {
-      toast({
-        title: "🚧 ¡Próximamente!",
-        description: `La función "${title}" aún no está implementada, ¡pero estará disponible pronto! 🚀`,
-        duration: 3000,
-      });
-    } else if (path) {
-      navigate(path);
-    } else {
-       toast({
-        title: "🚧 ¡Ruta no definida!",
-        description: `La ruta para "${title}" no ha sido configurada.`,
-        variant: "destructive",
-        duration: 3000,
-      });
-    }
-  };
-  
-  return (
-    <motion.div
-      whileHover={{ scale: 1.03 }}
-      className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col"
-    >
-      <div className="flex items-center mb-4">
-        <Icon className="h-8 w-8 text-green-500 mr-4" />
-        <h3 className="text-xl font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
-      </div>
-      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 flex-grow">{description}</p>
-      <Button onClick={handleClick} variant="outline" className="w-full border-green-500 text-green-500 hover:bg-green-500/10 hover:text-green-600 dark:hover:bg-green-500/20 dark:hover:text-green-400 mt-auto">
-        {comingSoon ? "Ver Más (Próximamente)" : "Acceder"}
-      </Button>
-    </motion.div>
-  );
-};
-
-const Finance = () => {
-  const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
-
-  const features = [
-    {
-      icon: LineChart,
-      title: "Reporte de Ingresos",
-      description: "Visualiza ingresos por periodo, referente, estudio o paciente. Genera reportes detallados.",
-      comingSoon: false,
-      path: "/finance/income-report"
-    },
-    {
-      icon: ShoppingCart,
-      title: "Control de Gastos",
-      description: "Registra y categoriza gastos operativos, de insumos y administrativos. Analiza costos.",
-      comingSoon: false, 
-      path: "/finance/expense-tracking"
-    },
-    {
-      icon: CreditCard,
-      title: "Cuentas por Cobrar",
-      description: "Gestiona saldos pendientes de pacientes y referentes. Envía recordatorios de pago.",
-      comingSoon: false,
-      path: "/finance/accounts-receivable"
-    },
-    {
-      icon: FileSpreadsheet,
-      title: "Facturación y Recibos",
-      description: "Genera facturas electrónicas (CFDI) y recibos de pago. Integra con sistemas de facturación.",
-      comingSoon: false,
-      path: "/finance/invoicing-receipts"
-    },
-    {
-      icon: FileBarChart,
-      title: "Reporte de Facturación",
-      description: "Genera reportes de facturación para instituciones, desglosando estudios por paciente y periodo.",
-      comingSoon: false,
-      path: "/finance/billing-report"
-    },
-    {
-      icon: Percent,
-      title: "Configuración de Impuestos",
-      description: "Define tasas de impuestos aplicables y gestiona la información fiscal del laboratorio.",
-      comingSoon: false,
-      path: "/finance/tax-configuration"
-    },
-    {
-      icon: Banknote,
-      title: "Flujo de Caja",
-      description: "Monitorea las entradas y salidas de efectivo para asegurar la liquidez del laboratorio.",
-      comingSoon: false,
-      path: "/finance/cash-flow"
-    }
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-    >
-      <FinanceHelpDialog open={isHelpDialogOpen} onOpenChange={setIsHelpDialogOpen} />
-      <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-800/70 p-6">
-          <div className="flex flex-col sm:flex-row items-start justify-between w-full">
-            <div className="flex items-center">
-              <DollarSign className="h-10 w-10 mr-4 text-green-600 dark:text-green-400" />
-              <div>
-                <CardTitle className="text-2xl md:text-3xl font-bold text-green-700 dark:text-green-300">
-                  Panel de Finanzas
-                </CardTitle>
-                <CardDescription className="text-slate-600 dark:text-slate-400">
-                  Gestiona la salud financiera de tu laboratorio con herramientas precisas.
-                </CardDescription>
-              </div>
-            </div>
-            <Button variant="outline" size="icon" onClick={() => setIsHelpDialogOpen(true)} className="mt-4 sm:mt-0 flex-shrink-0">
-              <HelpCircle className="h-5 w-5" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature) => (
-              <FinanceFeatureCard
-                key={feature.title}
-                icon={feature.icon}
-                title={feature.title}
-                description={feature.description}
-                comingSoon={feature.comingSoon}
-                path={feature.path}
-              />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-};
-
-export default Finance;
+import { apiClient } from '@/lib/apiClient';
+import { FinancePage, KPI, ErrorPanel, today, useFinanceAccess } from './finance/shared/FinanceUI';
+import FinanceHelpDialog from './finance/FinanceHelpDialog';
+const features = [['accounts-receivable', 'Cuentas por cobrar', 'Consulta saldos y registra los abonos recibidos.', CreditCard], ['expense-tracking', 'Control de gastos', 'Registra egresos pagados y corrige conservando el historial.', ShoppingCart], ['reagents', 'Reactivos y compras', 'Proveedores, recepción por lote, inventario y pagos de compras.', FlaskConical], ['cash-flow', 'Flujo de caja', 'Entradas y salidas por fecha real de movimiento.', Banknote], ['income-report', 'Ingresos cobrados', 'Anticipos y abonos recibidos durante el periodo.', LineChart], ['billing-report', 'Reporte institucional', 'Desglose de servicios y descuentos para preparar la cobranza institucional.', FileText], ['invoicing-receipts', 'Recibos de pago', 'Consulta órdenes y genera comprobantes internos de pago.', FileText], ['tax-configuration', 'Configuración fiscal', 'Consulta las preferencias fiscales guardadas para los documentos.', Percent]];
+export default function Finance() {
+  const access = useFinanceAccess();
+  const [data, setData] = useState(null),
+    [error, setError] = useState(''),
+    [refresh, setRefresh] = useState(0),
+    [help, setHelp] = useState(false);
+  useEffect(() => {
+    if (!access?.read) return;
+    let live = true;
+    apiClient.get(`/finance/overview?from=${today().slice(0, 8)}01&to=${today()}`).then(r => {
+      if (live) {
+        setData(r);
+        setError('');
+      }
+    }).catch(e => {
+      if (live) setError(e.message);
+    });
+    return () => {
+      live = false;
+    };
+  }, [access, refresh]);
+  return <FinancePage home title="Panel de Finanzas" description="Da seguimiento a la cobranza, registra egresos y revisa el resultado de los movimientos del laboratorio." actions={<Button variant="outline" className="lab-hero-button" onClick={() => setHelp(true)}><HelpCircle className="mr-2 h-4 w-4" />Guía de operación</Button>}>{error && <ErrorPanel error={error} retry={() => setRefresh(n => n + 1)} />} {data && <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4"><KPI label="Cobrado este mes" value={data.cash.income} /><KPI label="Egresos de este mes" value={data.cash.expenses} /><KPI label="Movimiento neto del mes" value={data.cash.net} /><KPI label="Pendiente de cobro · todas las fechas" value={data.receivables.pending} /></div>}<section className="lab-panel p-5"><h2 className="font-semibold">Secuencia de operación</h2><p className="text-sm text-muted-foreground mt-2">1. Revisa saldos → 2. Registra cobros y gastos → 3. Recibe y paga las compras → 4. Conciliación y reportes.</p></section>{access === null ? <p role="status">Consultando acceso…</p> : <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">{features.filter(([path]) => path === 'tax-configuration' ? access.settings : access.read).map(([path, title, description, Icon]) => <section key={path} className="lab-panel lab-lift p-5 flex flex-col gap-4"><div className="lab-icon"><Icon className="h-5 w-5" /></div><h2 className="text-lg font-semibold">{title}</h2><p className="text-sm text-muted-foreground flex-1">{description}</p><Button asChild variant="outline"><Link to={`/finance/${path}`}>Acceder<ArrowRight className="ml-2 h-4 w-4" /></Link></Button></section>)}</div>} {access && !access.read && !access.settings && <p>No tienes permisos financieros asignados.</p>}<FinanceHelpDialog open={help} onOpenChange={setHelp} /></FinancePage>;
+}

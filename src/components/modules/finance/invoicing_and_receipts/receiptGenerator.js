@@ -1,3 +1,4 @@
+import {buildBillingData} from '../billing_report/billingTotals';
 import { format, isValid } from 'date-fns';
     import { apiClient } from '@/lib/apiClient';
     import { amountToWords } from '@/lib/amountToWords';
@@ -35,6 +36,7 @@ import { loadJsPdf } from '@/lib/dynamicImports';
     };
 
     export const generateReceiptPDF = async (order) => {
+      order=buildBillingData([order]).orders[0];
       let labInfo = {};
       let taxInfo = {};
       try {
@@ -50,7 +52,7 @@ import { loadJsPdf } from '@/lib/dynamicImports';
       doc.setFontSize(18);
       doc.text(labInfo.razonSocial || labInfo.name || "Laboratorio Clínico", 14, 22);
       doc.setFontSize(10);
-      doc.text(`RFC: ${taxInfo.taxId || "XAXX010101000"}`, 14, 28);
+      doc.text(`RFC: ${labInfo.taxId || taxInfo.taxId || "Sin RFC configurado"}`, 14, 28);
       doc.text(formatAddress(labInfo), 14, 34);
       doc.text(`Tel: ${labInfo.phone || "Teléfono no configurado"}`, 14, 40);
 

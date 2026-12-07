@@ -6,6 +6,8 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SearchableSelect = forwardRef(({
+  id,
+  'aria-label': ariaLabel,
   options = [],
   value,
   onValueChange,
@@ -37,6 +39,9 @@ const SearchableSelect = forwardRef(({
       <PopoverTrigger asChild>
         <Button
           ref={ref}
+          id={id}
+          aria-label={ariaLabel}
+          type="button"
           variant="outline"
           role="combobox"
           aria-expanded={open}

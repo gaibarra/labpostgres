@@ -1,0 +1,19 @@
+[Unit]
+Description=LabG40 owner platform jobs and billing reconciliation
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=labg40-platform
+Group=www-data
+WorkingDirectory=/home/gaibarra/labg40
+EnvironmentFile=-/home/gaibarra/labg40/.env
+EnvironmentFile=/etc/labg40/platform-api.env
+EnvironmentFile=-/etc/labg40/platform-worker.env
+ExecStart=/usr/bin/node /home/gaibarra/labg40/server/scripts/platformWorker.js
+TimeoutStartSec=25min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadOnlyPaths=/home/gaibarra/labg40

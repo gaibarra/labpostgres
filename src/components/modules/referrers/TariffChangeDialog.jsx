@@ -1,0 +1,7 @@
+import React from 'react';
+import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogAction,AlertDialogCancel} from '@/components/ui/alert-dialog';
+import {formatPrice} from '../../../../shared/referrerPricing.mjs';
+export default function TariffChangeDialog({change,onCancel,onConfirm}) {
+ const missing=change?.rows.some(r=>r.after===null);
+ return <AlertDialog open={!!change} onOpenChange={open=>{if(!open)onCancel();}}><AlertDialogContent className="lab-experience lab-referrer-dialog sm:max-w-2xl"><AlertDialogHeader><AlertDialogTitle>Actualizar tarifas al cambiar referente</AlertDialogTitle><AlertDialogDescription>Revisa los importes para {change?.name}. Solo se aplicarán al confirmar este cambio.</AlertDialogDescription></AlertDialogHeader><div className="space-y-3 max-h-[45vh] overflow-y-auto">{change?.rows.map((r,i)=><div key={i} className="border rounded-lg p-3"><p className="font-medium">{r.name}</p><p className="text-sm text-muted-foreground">{formatPrice(r.before)} → <strong>{formatPrice(r.after)}</strong></p></div>)}</div>{missing&&<p role="alert" className="text-sm text-destructive">Hay conceptos sin tarifa propia ni Particular. Configura esos precios antes de cambiar el referente.</p>}<AlertDialogFooter><AlertDialogCancel onClick={onCancel}>Conservar referente actual</AlertDialogCancel><AlertDialogAction disabled={missing} onClick={onConfirm}>Aplicar nuevas tarifas</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>;
+}

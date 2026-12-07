@@ -1,0 +1,127 @@
+[
+  {
+    "key": "administration",
+    "label": "Administración",
+    "actions": [
+      "export_audit",
+      "manage_branches",
+      "manage_roles",
+      "manage_templates",
+      "manage_users",
+      "view_audit_log"
+    ]
+  },
+  {
+    "key": "finance",
+    "label": "Finanzas",
+    "actions": [
+      "create_expense",
+      "create_payment",
+      "delete_expense",
+      "manage_inventory",
+      "manage_purchases",
+      "manage_reagents",
+      "manage_suppliers",
+      "read",
+      "update_expense"
+    ]
+  },
+  {
+    "key": "marketing",
+    "label": "Marketing",
+    "actions": [
+      "access_marketing_tools",
+      "manage_campaigns",
+      "manage_email_marketing",
+      "manage_loyalty_programs",
+      "manage_seo_content"
+    ]
+  },
+  {
+    "key": "orders",
+    "label": "Procesamiento de órdenes",
+    "actions": [
+      "enter_results",
+      "read",
+      "send_report",
+      "update_status"
+    ]
+  },
+  {
+    "key": "packages",
+    "label": "Paquetes",
+    "actions": [
+      "create",
+      "delete",
+      "read",
+      "update"
+    ]
+  },
+  {
+    "key": "patients",
+    "label": "Pacientes",
+    "actions": [
+      "create",
+      "delete",
+      "read",
+      "update"
+    ]
+  },
+  {
+    "key": "profiles",
+    "label": "Perfiles",
+    "actions": [
+      "read"
+    ]
+  },
+  {
+    "key": "quotes",
+    "label": "Cotizaciones",
+    "actions": [
+      "accept",
+      "create",
+      "delete",
+      "read",
+      "send",
+      "update",
+      "view_history"
+    ]
+  },
+  {
+    "key": "referrers",
+    "label": "Referentes",
+    "actions": [
+      "create",
+      "delete",
+      "read",
+      "update",
+      "manage_portal"
+    ]
+  },
+  {
+    "key": "settings",
+    "label": "Configuración",
+    "actions": [
+      "update",
+      "view"
+    ]
+  },
+  {
+    "key": "studies",
+    "label": "Estudios",
+    "actions": [
+      "create",
+      "delete",
+      "read",
+      "update"
+    ]
+  },
+  {
+    "key": "work_orders",
+    "label": "Registro de órdenes",
+    "actions": [
+      "create",
+      "read"
+    ]
+  }
+]

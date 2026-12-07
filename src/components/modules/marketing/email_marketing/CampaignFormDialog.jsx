@@ -36,7 +36,7 @@ const CampaignFormDialog = ({ isOpen, onOpenChange, onSave, mode, initialData, l
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh]">
+      <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-2xl max-h-[90vh]">
         <DialogHeader>
           <DialogTitle>{mode === 'new' ? 'Nueva Campaña de Email' : 'Editar Campaña'}</DialogTitle>
           <DialogDescription className="sr-only">

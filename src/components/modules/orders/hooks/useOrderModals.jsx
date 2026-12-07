@@ -126,9 +126,9 @@ export const useOrderModals = ({
         {/* Formulario de Orden */}
         <Dialog open={isType('form')} onOpenChange={closeModal} data-modal="order-form">
           {isType('form') && (
-            <DialogContent className="sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
+            <DialogContent className="lab-experience lab-order-dialog sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle className="text-sky-700 dark:text-sky-400">{order?.id ? 'Editar Orden' : 'Registrar Nueva Orden'}</DialogTitle>
+                <DialogTitle className="text-primary">{order?.id ? 'Editar Orden' : 'Registrar Nueva Orden'}</DialogTitle>
                 <DialogDescription>Completa los detalles de la orden de trabajo.</DialogDescription>
               </DialogHeader>
               <OrderForm

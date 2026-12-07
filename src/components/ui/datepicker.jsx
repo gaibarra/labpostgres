@@ -44,6 +44,7 @@ export function DatePicker({ date, setDate, className, placeholder = "Selecciona
 export function DatePickerWithRange({
   date,
   onDateChange,
+  popoverClassName,
   className,
 }) {
   return (
@@ -73,7 +74,7 @@ export function DatePickerWithRange({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent className={cn("w-auto p-0",popoverClassName)} align="start">
           <Calendar
             initialFocus
             mode="range"

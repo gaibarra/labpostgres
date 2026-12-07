@@ -165,7 +165,7 @@ psql -d lab_master -f sql/20251001_create_tenant_master_schema.sql
 ```
 node server/scripts/provisionTenant.js --slug=demo --email=admin@demo.com --password=Secret123
 ```
-Genera (si no existe) la DB `lab_demo`, crea estructura mínima y registra el tenant + admin.
+Crea una base nueva `lab_demo`, aplica las migraciones y copia el catálogo vigente de Hematos (análisis, parámetros, rangos y paquetes), con UUID nuevos y protección contra el borrado de estudios utilizados por paquetes. Rechaza bases y tenants existentes. Registra el tenant y su administrador después de completar la carga. Consulta `docs/tenant_provisioning.md` para requisitos, procedencia y verificaciones.
 
 ### Login multi-tenant
 `/api/auth/login` ahora, si `MULTI_TENANT=1`, busca primero en `tenant_admins` de la master. Si encuentra credenciales válidas, el JWT incluye `tenant_id`. Las rutas protegidas con middleware `tenantMiddleware` reciben `req.tenantPool` apuntando a la DB del laboratorio.

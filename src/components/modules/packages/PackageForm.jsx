@@ -7,13 +7,13 @@ import React, { useState, useEffect } from 'react';
     import { Checkbox } from "@/components/ui/checkbox";
     import { Search, Sparkles, PackagePlus, Beaker as BeakerIcon, Package as LayersIcon, DollarSign, ArrowUp, ArrowDown, X as CloseIcon, GripVertical } from 'lucide-react';
 
-    const PackageForm = ({ 
-      isOpen, 
-      onOpenChange, 
-      currentPackage: initialCurrentPackage, 
-      onSubmit, 
-      availableStudies, 
-      availablePackagesForSelection, 
+    const PackageForm = ({
+      isOpen,
+      onOpenChange,
+      currentPackage: initialCurrentPackage,
+      onSubmit,
+      availableStudies,
+      availablePackagesForSelection,
       initialPackageForm,
       handleAIAssistPackage,
       isSubmitting,
@@ -46,14 +46,14 @@ import React, { useState, useEffect } from 'react';
         setCurrentPackage(prev => {
             const currentItems = Array.isArray(prev.items) ? prev.items : [];
             const itemExists = currentItems.some(item => item.item_id === itemId && item.item_type === itemType);
-            
+
             let newItems;
             if (itemExists) {
                 newItems = currentItems.filter(item => !(item.item_id === itemId && item.item_type === itemType));
             } else {
                 newItems = [...currentItems, { item_id: itemId, item_type: itemType }];
             }
-            
+
             return { ...prev, items: newItems };
         });
       };
@@ -105,7 +105,7 @@ import React, { useState, useEffect } from 'react';
       // Normalize backend 'analysis' to 'study' so matching works
       const selectedKeySet = new Set(
         (Array.isArray(currentPackage.items) ? currentPackage.items : [])
-          .map(it => `${it.item_type === 'analysis' ? 'study' : it.item_type}:${it.item_id}`)
+          .map(it => `${it.item_type === 'package' ? 'Paquete' : 'Estudio'}:${it.item_id}`)
       );
 
       const filteredAvailableStudies = availableStudies.filter(study => {
@@ -186,74 +186,98 @@ import React, { useState, useEffect } from 'react';
       const handleDragEnd = () => setDragIndex(null);
 
   const formCore = (
-    <form onSubmit={handleSubmitForm} className="grid gap-4 py-4 px-2">
+    <form onSubmit={handleSubmitForm} className="lab-package-form grid gap-5">
               <div>
-                <Label htmlFor="name" className="text-slate-700 dark:text-slate-300">Nombre del Paquete</Label>
-                <Input id="name" name="name" value={currentPackage.name} onChange={handleInputChange} placeholder="Ej: Perfil Básico, Checkup Completo" className="bg-white/80 dark:bg-slate-800/80" required minLength={2} />
+                <Label htmlFor="name" className="text-foreground">Nombre del Paquete</Label>
+                <Input id="name" name="name" value={currentPackage.name} onChange={handleInputChange} placeholder="Ej: Perfil Básico, Checkup Completo" className="bg-background" required minLength={2} />
               </div>
               <div>
-                <Label htmlFor="description" className="text-slate-700 dark:text-slate-300">Descripción</Label>
-                <Textarea id="description" name="description" value={currentPackage.description} onChange={handleInputChange} placeholder="Breve descripción del paquete" className="bg-white/80 dark:bg-slate-800/80" />
+                <Label htmlFor="description" className="text-foreground">Descripción</Label>
+                <Textarea id="description" name="description" value={currentPackage.description} onChange={handleInputChange} placeholder="Breve descripción del paquete" className="bg-background" />
               </div>
               <div>
-                <Label htmlFor="particularPrice" className="text-slate-700 dark:text-slate-300 flex items-center">
-                  <DollarSign className="h-4 w-4 mr-1 text-green-600 dark:text-green-400"/> Precio Base (Particular)
+                <Label htmlFor="particularPrice" className="text-foreground flex items-center">
+                  <DollarSign className="h-4 w-4 mr-1 text-primary"/> Precio Base (Particular)
                 </Label>
-                <Input 
-                  id="particularPrice" 
-                  name="particularPrice" 
+                <Input
+                  id="particularPrice"
+                  name="particularPrice"
                   type="number"
-                  value={currentPackage.particularPrice} 
-                  onChange={handleInputChange} 
-                  placeholder="0.00" 
+                  value={currentPackage.particularPrice}
+                  onChange={handleInputChange}
+                  placeholder="0.00"
                   min="0"
                   step="0.01"
-                  className="bg-white/80 dark:bg-slate-800/80" 
-                  required 
+                  className="bg-background"
+                  required
                 />
               </div>
-              
+
               <div>
-                <Label className="text-slate-700 dark:text-slate-300 mb-2 block">Items Incluidos (Estudios y Paquetes)</Label>
+                <h3 className="font-semibold text-primary mb-3">Composición del paquete</h3>
                 <div className="space-y-4">
-                  {/* Primero: listado simple de ítems seleccionados */}
+                  {/* Componentes seleccionados y su orden */}
                   <div>
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Ítems seleccionados</p>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1 mt-2">Componentes seleccionados ({currentPackage.items.length})</p>
                     {Array.isArray(currentPackage.items) && currentPackage.items.length > 0 ? (
-                      <ul className="max-h-32 overflow-y-auto border rounded-md p-2 bg-white/60 dark:bg-slate-800/40 divide-y divide-slate-200 dark:divide-slate-700">
-                        {currentPackage.items.map((it, idx) => (
-                          <li key={`${it.item_type}:${it.item_id}:${idx}`} className="py-1 text-sm flex items-center justify-between">
-                            <span className="truncate">
-                              {getDisplayName(it)}
-                              <span className="ml-2 text-[10px] px-1 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 uppercase">{it.item_type === 'analysis' ? 'study' : it.item_type}</span>
-                            </span>
-                            <Button type="button" variant="ghost" size="icon" onClick={() => removeAt(idx)} title="Quitar" className="ml-2">
-                              <CloseIcon className="h-4 w-4" />
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="max-h-56 overflow-y-auto border rounded-md p-2 bg-background space-y-2">
+                        {currentPackage.items.map((it, idx) => {
+                          const isDragging = dragIndex === idx;
+                          return (
+                            <div
+                              key={`${it.item_type}:${it.item_id}:order:${idx}`}
+                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded bg-muted/40 border border-transparent hover:border-primary/40 transition ${isDragging ? 'opacity-60 ring-2 ring-primary' : ''}`}
+                              draggable
+                              onDragStart={(e) => handleDragStart(e, idx)}
+                              onDragOver={(e) => handleDragOver(e, idx)}
+                              onDrop={(e) => handleDrop(e, idx)}
+                              onDragEnd={handleDragEnd}
+                            >
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                <button type="button" className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-primary" title="Arrastrar para reordenar" aria-label={`Arrastrar ${getDisplayName(it)}`}>
+                                  <GripVertical className="h-4 w-4" />
+                                </button>
+                                <div className="text-sm text-foreground break-words min-w-0 flex-1">
+                                  {getDisplayName(it)}
+                                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary uppercase">{it.item_type === 'package' ? 'Paquete' : 'Estudio'}</span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button type="button" variant="ghost" size="icon" onClick={() => moveItemUp(idx)} disabled={idx === 0} title="Subir" aria-label={`Subir ${getDisplayName(it)}`}>
+                                  <ArrowUp className="h-4 w-4" />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" onClick={() => moveItemDown(idx)} disabled={idx === currentPackage.items.length - 1} title="Bajar" aria-label={`Bajar ${getDisplayName(it)}`}>
+                                  <ArrowDown className="h-4 w-4" />
+                                </Button>
+                                <Button type="button" variant="ghost" size="icon" onClick={() => removeAt(idx)} title="Quitar" aria-label={`Quitar ${getDisplayName(it)}`}>
+                                  <CloseIcon className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     ) : (
-                      <p className="text-sm text-muted-foreground">No hay ítems seleccionados aún.</p>
+                      <p className="text-sm text-muted-foreground">Agrega ítems para ajustar su orden.</p>
                     )}
                   </div>
                   {/* Selección de estudios */}
                   <div>
                     <div className="relative mb-2">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        type="search" 
-                        placeholder="Buscar estudios por nombre, clave o categoría..." 
+                      <Input
+                        type="search"
+                        aria-label="Buscar estudios para el paquete" placeholder="Buscar estudios por nombre, clave o categoría..."
                         value={studySearchTerm}
                         onChange={(e) => setStudySearchTerm(e.target.value)}
-                        className="pl-8 bg-white/80 dark:bg-slate-800/80"
+                        className="pl-8 bg-background"
                       />
                     </div>
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Estudios:</p>
-                    <div className="max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-100/50 dark:bg-slate-800/50 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground">Estudios:</p>
+                    <div className="max-h-40 overflow-y-auto border rounded-md p-2 bg-muted/30 space-y-2">
                       {filteredAvailableStudies.length > 0 ? (
                         filteredAvailableStudies.map(study => (
-                          <div key={`study-${study.id}`} className="flex items-center space-x-2 p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700">
+                          <div key={`study-${study.id}`} className="flex items-center space-x-2 p-1.5 rounded hover:bg-accent">
                             <Checkbox
                               id={`item-${study.id}-study`}
                               checked={currentPackage.items.some(item => item.item_id === study.id && (item.item_type === 'study' || item.item_type === 'analysis'))}
@@ -261,9 +285,9 @@ import React, { useState, useEffect } from 'react';
                             />
                             <label
                               htmlFor={`item-${study.id}-study`}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-slate-700 dark:text-slate-300"
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-foreground"
                             >
-                              <BeakerIcon className="h-3 w-3 inline mr-1 text-blue-500"/> {study.name} <span className="text-xs text-muted-foreground">({study.clave})</span>
+                              <BeakerIcon className="h-3 w-3 inline mr-1 text-primary"/> {study.name} <span className="text-xs text-muted-foreground">({study.clave})</span>
                             </label>
                           </div>
                         ))
@@ -276,19 +300,19 @@ import React, { useState, useEffect } from 'react';
                   <div>
                     <div className="relative mb-2">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <Input 
-                        type="search" 
-                        placeholder="Buscar paquetes por nombre o descripción..." 
+                      <Input
+                        type="search"
+                        aria-label="Buscar paquetes para incluir" placeholder="Buscar paquetes por nombre o descripción..."
                         value={packageSearchTerm}
                         onChange={(e) => setPackageSearchTerm(e.target.value)}
-                        className="pl-8 bg-white/80 dark:bg-slate-800/80"
+                        className="pl-8 bg-background"
                       />
                     </div>
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 pt-2">Paquetes:</p>
-                    <div className="max-h-40 overflow-y-auto border rounded-md p-2 bg-slate-100/50 dark:bg-slate-800/50 space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground pt-2">Paquetes:</p>
+                    <div className="max-h-40 overflow-y-auto border rounded-md p-2 bg-muted/30 space-y-2">
                       {filteredAvailablePackagesForSelection.length > 0 ? (
                         filteredAvailablePackagesForSelection.map(pkg => (
-                          <div key={`pkg-${pkg.id}`} className="flex items-center space-x-2 p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700">
+                          <div key={`pkg-${pkg.id}`} className="flex items-center space-x-2 p-1.5 rounded hover:bg-accent">
                             <Checkbox
                               id={`item-${pkg.id}-package`}
                               checked={currentPackage.items.some(item => item.item_id === pkg.id && item.item_type === 'package')}
@@ -296,9 +320,9 @@ import React, { useState, useEffect } from 'react';
                             />
                             <label
                               htmlFor={`item-${pkg.id}-package`}
-                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-slate-700 dark:text-slate-300"
+                              className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-foreground"
                             >
-                              <LayersIcon className="h-3 w-3 inline mr-1 text-green-500"/> {pkg.name}
+                              <LayersIcon className="h-3 w-3 inline mr-1 text-primary"/> {pkg.name}
                             </label>
                           </div>
                         ))
@@ -307,61 +331,17 @@ import React, { useState, useEffect } from 'react';
                       )}
                     </div>
                   </div>
-                  {/* Finalmente: controles de orden avanzado */}
-                  <div>
-                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 mt-2">Ajustar orden de ítems</p>
-                    {Array.isArray(currentPackage.items) && currentPackage.items.length > 0 ? (
-                      <div className="max-h-40 overflow-y-auto border rounded-md p-2 bg-white/70 dark:bg-slate-800/50 space-y-2">
-                        {currentPackage.items.map((it, idx) => {
-                          const isDragging = dragIndex === idx;
-                          return (
-                            <div
-                              key={`${it.item_type}:${it.item_id}:order:${idx}`}
-                              className={`flex items-center justify-between gap-2 p-1.5 rounded bg-slate-100 dark:bg-slate-800 border border-transparent hover:border-sky-300 dark:hover:border-sky-600 transition ${isDragging ? 'opacity-60 ring-2 ring-sky-400' : ''}`}
-                              draggable
-                              onDragStart={(e) => handleDragStart(e, idx)}
-                              onDragOver={(e) => handleDragOver(e, idx)}
-                              onDrop={(e) => handleDrop(e, idx)}
-                              onDragEnd={handleDragEnd}
-                            >
-                              <div className="flex items-center gap-2 flex-1 min-w-0">
-                                <button type="button" className="cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200" title="Arrastrar para reordenar">
-                                  <GripVertical className="h-4 w-4" />
-                                </button>
-                                <div className="text-sm text-slate-800 dark:text-slate-200 truncate flex-1">
-                                  {getDisplayName(it)}
-                                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 uppercase">{it.item_type === 'analysis' ? 'study' : it.item_type}</span>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <Button type="button" variant="ghost" size="icon" onClick={() => moveItemUp(idx)} disabled={idx === 0} title="Subir">
-                                  <ArrowUp className="h-4 w-4" />
-                                </Button>
-                                <Button type="button" variant="ghost" size="icon" onClick={() => moveItemDown(idx)} disabled={idx === currentPackage.items.length - 1} title="Bajar">
-                                  <ArrowDown className="h-4 w-4" />
-                                </Button>
-                                <Button type="button" variant="ghost" size="icon" onClick={() => removeAt(idx)} title="Quitar">
-                                  <CloseIcon className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Agrega ítems para ajustar su orden.</p>
-                    )}
-                  </div>
+
                 </div>
               </div>
 
-              <DialogFooter className="mt-2">
+              <DialogFooter className="lab-form-footer mt-2 gap-2">
                 {embedded ? (
                   <Button type="button" variant="outline" onClick={closeForm}>Cancelar</Button>
                 ) : (
                   <DialogClose asChild><Button type="button" variant="outline">Cancelar</Button></DialogClose>
                 )}
-                <Button type="submit" disabled={isSubmitting} className="bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white">
+                <Button type="submit" disabled={isSubmitting} className="bg-primary text-primary-foreground hover:bg-primary/90">
                   {isSubmitting ? 'Guardando...' : (currentPackage.id ? 'Guardar Cambios' : 'Registrar Paquete')}
                 </Button>
               </DialogFooter>
@@ -371,15 +351,12 @@ import React, { useState, useEffect } from 'react';
       if (embedded) {
         // Render only form (used inside external dialog wrapper)
         return (
-          <div className="max-h-[70vh] overflow-y-auto">
-            <div className="flex items-center mb-2">
-              <h3 className="text-lg font-semibold text-sky-700 dark:text-sky-400 flex-1">{currentPackage.id ? 'Editar Paquete' : 'Registrar Nuevo Paquete'}</h3>
-              {handleAIAssistPackage && (
-                <Button variant="ghost" size="sm" onClick={handleAIAssistPackage} className="text-purple-500 hover:text-purple-700">
-                  <Sparkles className="mr-2 h-4 w-4" /> IA
-                </Button>
-              )}
-            </div>
+          <div className="space-y-4">
+            {handleAIAssistPackage && <div className="flex items-center">
+              <Button variant="ghost" size="sm" onClick={handleAIAssistPackage} className="text-primary hover:text-primary/80">
+                <Sparkles className="mr-2 h-4 w-4" /> IA
+              </Button>
+            </div>}
             {formCore}
           </div>
         );
@@ -388,15 +365,15 @@ import React, { useState, useEffect } from 'react';
       return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white" onClick={() => setCurrentPackage(initialPackageForm)}>
+            <Button className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => setCurrentPackage(initialPackageForm)}>
               <PackagePlus className="mr-2 h-4 w-4" /> Nuevo Paquete
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-lg bg-slate-50 dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
+          <DialogContent className="lab-experience lab-package-dialog lab-panel sm:max-w-4xl bg-card">
             <DialogHeader>
-              <DialogTitle className="text-sky-700 dark:text-sky-400 flex items-center">
+              <DialogTitle className="text-primary flex items-center">
                 {currentPackage.id ? 'Editar Paquete' : 'Registrar Nuevo Paquete'}
-                 <Button variant="ghost" size="sm" onClick={handleAIAssistPackage} className="ml-auto text-purple-500 hover:text-purple-700">
+                 <Button variant="ghost" size="sm" onClick={handleAIAssistPackage} className="ml-auto text-primary hover:text-primary/80">
                   <Sparkles className="mr-2 h-4 w-4" /> Asistente IA
                 </Button>
               </DialogTitle>

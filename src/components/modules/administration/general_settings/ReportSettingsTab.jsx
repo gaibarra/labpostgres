@@ -15,7 +15,7 @@ const ReportSettingsTab = ({ settings, handleInputChange, handleCheckboxChange }
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <Label htmlFor="dateFormat">Formato de Fecha</Label>
-            <SearchableSelect
+            <SearchableSelect popoverClassName="lab-experience lab-tone-teal lab-admin-popover"
               options={['dd/MM/yyyy','MM/dd/yyyy','yyyy-MM-dd'].map(f=>({value:f,label:f}))}
               value={reportSettings.dateFormat || 'dd/MM/yyyy'}
               onValueChange={(value) => handleInputChange('reportSettings', 'dateFormat', value)}
@@ -26,7 +26,7 @@ const ReportSettingsTab = ({ settings, handleInputChange, handleCheckboxChange }
           </div>
           <div>
             <Label htmlFor="timeFormat">Formato de Hora</Label>
-            <SearchableSelect
+            <SearchableSelect popoverClassName="lab-experience lab-tone-teal lab-admin-popover"
               options={[
                 {value:'HH:mm',label:'24 Horas (HH:mm)'},
                 {value:'hh:mm a',label:'12 Horas (hh:mm a)'}

@@ -21,7 +21,7 @@ const AIRecommendationsPreviewModal = ({ isOpen, onOpenChange, order, patient, r
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[95vh] flex flex-col">
+            <DialogContent className="lab-experience lab-order-dialog sm:max-w-4xl bg-slate-50 dark:bg-slate-900 max-h-[95vh] flex flex-col">
                 <DialogHeader>
                     <DialogTitle>Previsualización del Reporte de IA</DialogTitle>
                     <DialogDescription>
@@ -42,7 +42,7 @@ const AIRecommendationsPreviewModal = ({ isOpen, onOpenChange, order, patient, r
                     </ScrollArea>
                 </div>
                 <DialogFooter className="flex-shrink-0 pt-4">
-                    <Button onClick={handlePrint} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700">
+                    <Button onClick={handlePrint} className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
                         <Printer className="mr-2 h-4 w-4" />
                         Imprimir
                     </Button>

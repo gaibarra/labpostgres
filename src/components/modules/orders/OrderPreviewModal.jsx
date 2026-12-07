@@ -54,9 +54,9 @@ import React, { useRef } from 'react';
 
       return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="sm:max-w-4xl bg-slate-50 dark:bg-slate-900">
+          <DialogContent className="lab-experience lab-order-dialog sm:max-w-4xl bg-slate-50 dark:bg-slate-900">
             <DialogHeader>
-              <DialogTitle className="text-sky-700 dark:text-sky-400">Comprobante de Orden</DialogTitle>
+              <DialogTitle className="text-primary">Comprobante de Orden</DialogTitle>
               <DialogDescription>
                 Previsualización del comprobante para la orden {order.folio}.
               </DialogDescription>
@@ -86,7 +86,7 @@ import React, { useRef } from 'react';
                   } catch (e) {
                     clearTimeout(timer); clear(); fallbackPrint();
                   }
-                }} className="bg-blue-600 hover:bg-blue-700">
+                }} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   <Printer className="mr-2 h-4 w-4" /> Imprimir Comprobante
                 </Button>
               </div>

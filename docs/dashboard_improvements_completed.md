@@ -1,3 +1,5 @@
+> Registro histórico de febrero de 2026. La implementación vigente y sus definiciones se describen en [Dashboard operativo](dashboard_operativo.md).
+
 # Plan de Mejoras: Dashboard ✅ IMPLEMENTADO
 
 ## Estado de Implementación

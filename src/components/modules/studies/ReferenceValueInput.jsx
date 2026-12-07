@@ -39,6 +39,7 @@ const ReferenceValueInput = ({ index, value, onChange, isSubmitting }) => {
     <div className="w-full space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
         <SearchableSelect
+                popoverClassName="lab-experience lab-study-popover"
           value={val.gender}
           onValueChange={(v) => handleChange('gender', v)}
           options={GENDER_OPTIONS.map(o => ({ value: o.value, label: o.label }))}
@@ -50,6 +51,7 @@ const ReferenceValueInput = ({ index, value, onChange, isSubmitting }) => {
         <Input type="number" placeholder="Edad Mín." value={val.age_min} onChange={(e) => handleChange('age_min', e.target.value)} disabled={isSubmitting} />
         <Input type="number" placeholder="Edad Máx." value={val.age_max} onChange={(e) => handleChange('age_max', e.target.value)} disabled={isSubmitting} />
         <SearchableSelect
+                popoverClassName="lab-experience lab-study-popover"
           value={val.age_unit}
           onValueChange={(v) => handleChange('age_unit', v)}
           options={AGE_UNITS.map(u => ({ value: u, label: u }))}
@@ -62,6 +64,7 @@ const ReferenceValueInput = ({ index, value, onChange, isSubmitting }) => {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
         <SearchableSelect
+                popoverClassName="lab-experience lab-study-popover"
           value={val.tipoValor}
           onValueChange={(v) => handleChange('tipoValor', v)}
           options={VALUE_TYPES.map(o => ({ value: o.value, label: o.label }))}

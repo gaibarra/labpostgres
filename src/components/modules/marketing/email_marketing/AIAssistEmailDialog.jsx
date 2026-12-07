@@ -1,3 +1,4 @@
+import { hasConfiguredAI } from '@/lib/aiAvailability';
 import React, { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ const AIAssistEmailDialog = ({ open, onOpenChange, onContentGenerated }) => {
   const { settings, isLoading: isLoadingSettings } = useSettings();
   const { user } = useAuth();
   
-  const apiKey = settings?.integrations?.openaiApiKey;
+  const apiKey = hasConfiguredAI(settings?.integrations);
   const labName = settings?.labInfo?.name || 'nuestro laboratorio';
   const userName = user?.profile?.first_name || 'un miembro del equipo';
 
@@ -50,7 +51,7 @@ const AIAssistEmailDialog = ({ open, onOpenChange, onContentGenerated }) => {
     if (!apiKey) {
       toast({
         title: "API Key no configurada",
-        description: "La clave API de OpenAI no se ha configurado en la Administración.",
+        description: "La clave API de OpenAI o DeepSeek no se ha configurado en la Administración.",
         variant: "destructive",
       });
       return;
@@ -58,7 +59,7 @@ const AIAssistEmailDialog = ({ open, onOpenChange, onContentGenerated }) => {
 
     setIsGenerating(true);
     try {
-      const data = await apiClient.post('/marketing/email/generate-template', { audience, topic, tone, labName, userName, prompt: effectivePrompt, includeGuide });
+      const data = await apiClient.post('/marketing/email/generate-template', { audience, topic, tone, labName, userName, prompt: effectivePrompt, includeGuide }, { timeoutMs: 65000 });
   const { subject, body, guide, _meta } = data;
       let finalBody = body;
       if (guide) {
@@ -93,9 +94,9 @@ const AIAssistEmailDialog = ({ open, onOpenChange, onContentGenerated }) => {
       return (
         <div className="text-center py-8 px-4 bg-yellow-50 dark:bg-yellow-900/30 rounded-lg">
           <AlertTriangle className="mx-auto h-12 w-12 text-yellow-500" />
-          <h3 className="mt-4 text-lg font-semibold text-yellow-800 dark:text-yellow-300">API Key de OpenAI no encontrada</h3>
+          <h3 className="mt-4 text-lg font-semibold text-yellow-800 dark:text-yellow-300">Proveedor de IA no configurado</h3>
           <p className="mt-2 text-sm text-yellow-600 dark:text-yellow-400">
-            Para usar el asistente de IA, primero debes configurar tu clave API de OpenAI en la sección de integraciones.
+            Para usar el asistente de IA, primero debes configurar tu clave API de OpenAI o DeepSeek en la sección de integraciones.
           </p>
           <Button asChild className="mt-6">
             <Link to="/administration/general-settings" onClick={() => onOpenChange(false)}>
@@ -190,7 +191,7 @@ const AIAssistEmailDialog = ({ open, onOpenChange, onContentGenerated }) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Wand2 className="h-6 w-6 text-purple-500" />

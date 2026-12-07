@@ -16,21 +16,21 @@ const DuplicateKeyDialog = ({ isOpen, onOpenChange, field = 'clave', value }) =>
   const title = fieldLabel === 'clave' ? 'Clave ya existente' : 'Valor duplicado';
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-slate-50 dark:bg-slate-900">
+      <DialogContent className="lab-experience lab-study-dialog lab-panel bg-card">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
+          <DialogTitle className="flex items-center gap-2 text-destructive">
             <AlertTriangle className="h-5 w-5" /> {title}
           </DialogTitle>
-          <DialogDescription className="text-slate-700 dark:text-slate-300">
+          <DialogDescription className="text-foreground">
             {fieldLabel === 'clave'
               ? (
                 <>
-                  La clave ingresada ya está en uso{value ? <>: <span className="font-semibold text-slate-900 dark:text-slate-100">{String(value)}</span></> : ''}. 
+                  La clave ingresada ya está en uso{value ? <>: <span className="font-semibold text-foreground">{String(value)}</span></> : ''}.
                   Por favor ingresa una clave distinta para continuar.
                 </>
               ) : (
                 <>
-                  El valor del campo <span className="font-semibold">{field}</span> ya está en uso{value ? <>: <span className="font-semibold text-slate-900 dark:text-slate-100">{String(value)}</span></> : ''}. 
+                  El valor del campo <span className="font-semibold">{field}</span> ya está en uso{value ? <>: <span className="font-semibold text-foreground">{String(value)}</span></> : ''}.
                   Modifícalo para continuar.
                 </>
               )}

@@ -76,7 +76,7 @@ const ParameterEditDialog = ({ isOpen, onOpenChange, onSave, parameter: initialP
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-4xl mx-auto p-4 max-h-[90vh] flex flex-col">
+        <DialogContent className="lab-experience lab-study-dialog lab-panel max-w-4xl mx-auto p-4 max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>{parameter?.id ? 'Editar Parámetro' : 'Nuevo Parámetro'}</DialogTitle>
             <DialogDescription>
@@ -107,9 +107,9 @@ const ParameterEditDialog = ({ isOpen, onOpenChange, onSave, parameter: initialP
               <h3 className="text-lg font-medium mb-2">Valores de Referencia</h3>
               <div className="space-y-4">
                 {parameter.valorReferencia?.map((field, index) => (
-                  <div key={field.id} className="flex items-center gap-2 p-2 border rounded-md" data-range-index={index}>
+                  <div key={field.id} className="lab-form-section flex items-start gap-2" data-range-index={index}>
                     <ReferenceValueInput index={index} value={field} onChange={handleReferenceChange} isSubmitting={isSubmitting} />
-                    <Button type="button" variant="ghost" size="icon" onClick={() => removeReferenceValue(index)}>
+                    <Button type="button" variant="ghost" size="icon" className="shrink-0" aria-label={`Eliminar rango ${index + 1}`} onClick={() => removeReferenceValue(index)}>
                       <XCircle className="h-5 w-5 text-red-500" />
                     </Button>
                   </div>

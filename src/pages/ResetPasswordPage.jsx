@@ -39,7 +39,7 @@ const ResetPasswordPage = () => {
         variant: "destructive",
         duration: 7000,
       });
-      navigate('/forgot-password', { replace: true });
+      navigate(`/forgot-password?tenant=${encodeURIComponent(new URLSearchParams(window.location.search).get('tenant')||'')}`,  { replace: true });
       return;
     }
     setToken(tokenFromQuery);
@@ -84,7 +84,7 @@ const ResetPasswordPage = () => {
         duration: 5000,
       });
       setIsPasswordUpdated(true);
-      setTimeout(() => navigate('/login'), 3000);
+      setTimeout(() => navigate(`/login?tenant=${encodeURIComponent(new URLSearchParams(window.location.search).get('tenant')||'')}`), 3000);
     }
   };
 

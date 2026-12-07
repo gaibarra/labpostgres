@@ -1,136 +1,37 @@
-import React, { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Users, ShieldCheck, Settings2, Building2, History, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { motion } from 'framer-motion';
-import { Users, ShieldCheck, Activity, Settings2, Briefcase, UserCog, LockKeyhole, HelpCircle } from 'lucide-react';
-import { useToast } from "@/components/ui/use-toast";
-import { useNavigate } from 'react-router-dom';
-import AdminHelpDialog from '@/components/modules/administration/AdminHelpDialog';
-
-const AdminFeatureCard = ({ icon: Icon, title, description, comingSoon = true, path }) => {
-  const { toast } = useToast();
-  const navigate = useNavigate();
-
-  const handleClick = () => {
-    if (comingSoon) {
-      toast({
-        title: "🚧 ¡Próximamente!",
-        description: `La función "${title}" aún no está implementada, ¡pero estará disponible pronto! 🚀`,
-        duration: 3000,
-      });
-    } else if (path) {
-      navigate(path);
-    } else {
-       toast({
-        title: "🚧 ¡Ruta no definida!",
-        description: `La ruta para "${title}" no ha sido configurada.`,
-        variant: "destructive",
-        duration: 3000,
-      });
-    }
-  };
-  
-  return (
-    <motion.div
-      whileHover={{ scale: 1.03 }}
-      className="bg-slate-50 dark:bg-slate-800/50 p-6 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300 flex flex-col"
-    >
-      <div className="flex items-center mb-4">
-        <Icon className="h-8 w-8 text-sky-500 mr-4" />
-        <h3 className="text-xl font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
-      </div>
-      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 flex-grow">{description}</p>
-      <Button onClick={handleClick} variant="outline" className="w-full border-sky-500 text-sky-500 hover:bg-sky-500/10 hover:text-sky-600 dark:hover:bg-sky-500/20 dark:hover:text-sky-400 mt-auto">
-        {comingSoon ? "Ver Más (Próximamente)" : "Acceder"}
-      </Button>
-    </motion.div>
-  );
-};
-
-const Administration = () => {
-  const [isHelpDialogOpen, setIsHelpDialogOpen] = useState(false);
-  
-  const features = [
-    {
-      icon: UserCog,
-      title: "Gestión de Usuarios",
-      description: "Administra cuentas de usuario, roles y permisos de acceso al sistema.",
-      comingSoon: false,
-      path: "/administration/user-management"
-    },
-    {
-      icon: LockKeyhole, 
-      title: "Roles y Permisos",
-      description: "Define roles específicos y asigna permisos detallados para cada función del sistema.",
-      comingSoon: false, 
-      path: "/administration/roles-permissions" 
-    },
-    {
-      icon: Activity,
-      title: "Auditoría del Sistema",
-      description: "Revisa logs de actividad, cambios importantes y accesos para mantener la seguridad.",
-      comingSoon: false,
-      path: "/administration/audit-log"
-    },
-    {
-      icon: Settings2,
-      title: "Configuración General",
-      description: "Ajusta parámetros globales del sistema, integraciones y preferencias operativas.",
-      comingSoon: false,
-      path: "/administration/general-settings"
-    },
-    {
-      icon: Briefcase,
-      title: "Gestión de Sucursales",
-      description: "Administra múltiples sucursales o puntos de servicio desde una ubicación central.",
-      comingSoon: false,
-      path: "/administration/branch-management"
-    }
-  ];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-    >
-      <AdminHelpDialog open={isHelpDialogOpen} onOpenChange={setIsHelpDialogOpen} />
-      <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-800/70 p-6">
-          <div className="flex flex-col sm:flex-row items-start justify-between w-full">
-            <div className="flex items-center">
-              <ShieldCheck className="h-10 w-10 mr-4 text-sky-600 dark:text-sky-400" />
-              <div>
-                <CardTitle className="text-2xl md:text-3xl font-bold text-sky-700 dark:text-sky-300">
-                  Panel de Administración
-                </CardTitle>
-                <CardDescription className="text-slate-600 dark:text-slate-400">
-                  Controla y configura los aspectos fundamentales de tu laboratorio.
-                </CardDescription>
-              </div>
-            </div>
-            <Button variant="outline" size="icon" onClick={() => setIsHelpDialogOpen(true)} className="mt-4 sm:mt-0 flex-shrink-0">
-              <HelpCircle className="h-5 w-5" />
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {features.map((feature) => (
-              <AdminFeatureCard
-                key={feature.title}
-                icon={feature.icon}
-                title={feature.title}
-                description={feature.description}
-                comingSoon={feature.comingSoon}
-                path={feature.path}
-              />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-};
-
-export default Administration;
+import { apiClient } from '@/lib/apiClient';
+import { AdminPage, ErrorPanel } from './administration/shared/AdminUI';
+const sections = [['manage_users', 'Personal del laboratorio', 'Altas, datos de contacto y estado de las cuentas.', 'user-management', Users], ['manage_roles', 'Roles y permisos', 'Define qué tareas puede realizar cada equipo.', 'roles-permissions', ShieldCheck], ['settings', 'Configuración del laboratorio', 'Identidad, documentos, preferencias e integraciones.', 'general-settings', Settings2], ['manage_branches', 'Sucursales', 'Datos reales de las sedes y sus responsables.', 'branch-management', Building2], ['view_audit_log', 'Auditoría', 'Consulta movimientos y cambios registrados.', 'audit-log', History]];
+export default function Administration() {
+  const [data, setData] = useState(null),
+    [error, setError] = useState(''),
+    [reload, setReload] = useState(0);
+  useEffect(() => {
+    let live = true;
+    apiClient.get('/administration/overview').then(r => {
+      if (live) {
+        setData(r);
+        setError('');
+      }
+    }).catch(e => {
+      if (live) setError(e.message);
+    });
+    return () => {
+      live = false;
+    };
+  }, [reload]);
+  const pending = [];
+  if (data?.branches?.total === 0) pending.push(['Registra la primera sucursal con sus datos reales.', 'branch-management']);else if (data?.branches && data.branches.main !== 1) pending.push(['Revisa la designación de la matriz activa.', 'branch-management']);
+  if (data?.configuration && !data.configuration.hasName) pending.push(['Completa el nombre del laboratorio.', 'general-settings']);
+  if (data?.configuration && !data.configuration.hasContact) pending.push(['Agrega un medio de contacto del laboratorio.', 'general-settings']);
+  return <AdminPage home title="Panel de Administración" description="Organiza a tu equipo, configura el laboratorio y consulta sus movimientos.">{error ? <ErrorPanel error={error} retry={() => setReload(n => n + 1)} /> : !data ? <div role="status" className="lab-panel p-8">Cargando panel…</div> : <>
+ <div className="grid sm:grid-cols-3 gap-4">{data.users && <div className="lab-kpi"><p className="text-sm text-muted-foreground">Personal activo</p><strong className="lab-kpi-value text-3xl">{data.users.active}</strong><p className="text-xs text-muted-foreground mt-2">{data.users.inactive} cuentas inactivas</p></div>}{data.branches && <div className="lab-kpi"><p className="text-sm text-muted-foreground">Sucursales activas</p><strong className="lab-kpi-value text-3xl">{data.branches.active}</strong><p className="text-xs text-muted-foreground mt-2">{data.branches.total} sedes registradas</p></div>}{data.configuration && <div className="lab-kpi"><p className="text-sm text-muted-foreground">Zona horaria configurada</p><strong className="block mt-2 break-words">{data.configuration.timeZone || 'Sin definir'}</strong><p className="text-xs text-muted-foreground mt-2">Preferencias del laboratorio</p></div>}</div>
+ {pending.length > 0 && <section className="lab-panel p-5"><h2 className="font-semibold mb-3">Pendientes de configuración</h2><div className="space-y-3">{pending.map(([label, path]) => <Link className="flex justify-between items-center gap-3 text-sm text-primary hover:underline" key={label} to={`/administration/${path}`}>{label}<ArrowRight className="h-4 w-4 shrink-0" /></Link>)}</div></section>}
+ <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">{sections.filter(([permission]) => data.permissions[permission]).map(([key, title, description, path, Icon]) => <section className="lab-panel lab-lift p-5 flex flex-col gap-4" key={key}><div className="lab-icon"><Icon className="h-5 w-5" /></div><h2 className="font-semibold text-lg">{title}</h2><p className="text-sm text-muted-foreground flex-1">{description}</p><Button asChild variant="outline"><Link to={`/administration/${path}`}>Acceder<ArrowRight className="h-4 w-4 ml-2" /></Link></Button></section>)}</div>
+ {!sections.some(([permission]) => data.permissions[permission]) && <div className="lab-panel p-6">Tu cuenta no tiene funciones administrativas asignadas.</div>}
+ {data.recent && <section className="lab-panel p-5"><div className="flex justify-between items-center gap-3 mb-3"><h2 className="font-semibold">Movimientos recientes</h2><Button asChild variant="ghost"><Link to="/administration/audit-log">Ver auditoría</Link></Button></div>{!data.recent.length ? <p className="text-sm text-muted-foreground">Aún no hay movimientos registrados.</p> : data.recent.map(e => <div key={e.id} className="border-t py-3 flex flex-wrap justify-between gap-2 text-sm"><span>{e.action} · {e.user_name}</span><time className="text-muted-foreground">{new Date(e.created_at).toLocaleString('es-MX')}</time></div>)}</section>}
+ </>}</AdminPage>;
+}

@@ -1,5 +1,8 @@
+import { SectionHero } from '@/components/ui/section-hero';
+import { Link } from 'react-router-dom';
+import '@/styles/marketing.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,7 +11,7 @@ import SearchableSelect from '@/components/ui/SearchableSelect';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { motion } from 'framer-motion';
-import { Megaphone, PlusCircle, Edit3, Search, Eye, Archive, Loader2, Trash2 } from 'lucide-react';
+import { PlusCircle, Edit3, Search, Eye, Archive, Loader2, Trash2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { logAuditEvent } from '@/lib/auditUtils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -26,7 +29,7 @@ const initialCampaignForm = {
   budget: '',
   objectives: '',
   status: 'Planificada',
-  notes: '',
+  notes: '', landing_url:'',utm_source:'',utm_medium:'',utm_campaign:'',
   kpis: {
     impressions: 0,
     clicks: 0,
@@ -91,7 +94,7 @@ const AdCampaigns = () => {
       budget: parseFloat(currentCampaign.budget) || 0,
       objectives: currentCampaign.objectives,
       status: currentCampaign.status,
-      notes: currentCampaign.notes,
+      notes: currentCampaign.notes,landing_url:currentCampaign.landing_url,utm_source:currentCampaign.utm_source,utm_medium:currentCampaign.utm_medium,utm_campaign:currentCampaign.utm_campaign,
       kpis: currentCampaign.kpis,
       user_id: user.id,
     };
@@ -182,22 +185,11 @@ const AdCampaigns = () => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="space-y-6"
+      className="lab-experience lab-tone-teal lab-page lab-marketing space-y-6"
     >
+      <Button variant="ghost" asChild><Link to="/marketing">← Marketing y crecimiento</Link></Button>
       <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-theme-celestial/20 via-theme-powder/20 to-theme-periwinkle/20 dark:from-theme-celestial/30 dark:via-theme-powder/30 dark:to-theme-periwinkle/30 p-6">
-          <div className="flex items-center">
-            <Megaphone className="h-10 w-10 mr-4 text-theme-celestial dark:text-theme-celestial-light" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-theme-midnight dark:text-theme-powder">
-                Campañas de Publicidad
-              </CardTitle>
-              <CardDescription className="text-theme-davy dark:text-theme-powder/80">
-                Gestiona y analiza tus campañas publicitarias en diversas plataformas.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <SectionHero eyebrow="CRECIMIENTO DEL LABORATORIO" title="Campañas de captación"><p className="lab-hero-description">Planea objetivos y presupuestos; relaciona cada oportunidad del CRM con su campaña de origen.</p></SectionHero>
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
             <div className="relative w-full sm:w-1/3">
@@ -280,7 +272,7 @@ const AdCampaigns = () => {
       </Card>
 
       <Dialog open={isFormOpen} onOpenChange={(isOpen) => { setIsFormOpen(isOpen); if (!isOpen) setCurrentCampaign(initialCampaignForm); }}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh]">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-2xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">
               {formMode === 'new' ? 'Nueva Campaña Publicitaria' : `Editar Campaña: ${currentCampaign.name}`}
@@ -327,7 +319,7 @@ const AdCampaigns = () => {
               <div><Label htmlFor="campaignNotes">Notas Adicionales</Label><Textarea id="campaignNotes" value={currentCampaign.notes} onChange={(e) => handleInputChange('notes', e.target.value)} placeholder="Detalles, audiencias, etc."/></div>
             </div>
           </ScrollArea>
-          <DialogFooter className="pt-4">
+          <div className="lab-panel p-4 space-y-3"><h3 className="font-semibold">Destino y atribución</h3><div className="grid sm:grid-cols-2 gap-3">{[['landing_url','Página de destino'],['utm_source','Fuente UTM'],['utm_medium','Medio UTM'],['utm_campaign','Nombre UTM de campaña']].map(([key,label])=><div key={key}><Label htmlFor={`campaign-${key}`}>{label}</Label><Input id={`campaign-${key}`} type={key==='landing_url'?'url':'text'} value={currentCampaign[key]||''} onChange={e=>setCurrentCampaign({...currentCampaign,[key]:e.target.value})}/></div>)}</div>{currentCampaign.landing_url&&<p className="text-xs break-all">Enlace de campaña: {(()=>{try{const url=new URL(currentCampaign.landing_url);['utm_source','utm_medium','utm_campaign'].forEach(k=>{if(currentCampaign[k])url.searchParams.set(k,currentCampaign[k]);});return url.toString();}catch{return 'Escribe una URL válida.';}})()}</p>}<p className="text-xs text-muted-foreground">Usa el enlace en tu anuncio y selecciona esta campaña al registrar las oportunidades en el CRM.</p></div><DialogFooter className="pt-4">
             <DialogClose asChild><Button variant="outline" disabled={isLoading}>Cancelar</Button></DialogClose>
             <Button onClick={handleSaveCampaign} className="bg-gradient-to-r from-theme-celestial to-theme-midnight hover:from-theme-celestial-dark hover:to-theme-midnight-dark text-white" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -338,10 +330,10 @@ const AdCampaigns = () => {
       </Dialog>
 
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-theme-midnight dark:text-theme-powder text-xl">Detalles de Campaña: {selectedCampaignDetails?.name}</DialogTitle>
-            <DialogDescription>Información y métricas (simuladas) de la campaña.</DialogDescription>
+            <DialogDescription>Datos capturados y planificación de la campaña.</DialogDescription>
           </DialogHeader>
           {selectedCampaignDetails && (
             <ScrollArea className="max-h-[60vh] pr-3">
@@ -352,24 +344,7 @@ const AdCampaigns = () => {
                 <p><strong>Estado:</strong> {selectedCampaignDetails.status}</p>
                 <p><strong>Objetivos:</strong> {selectedCampaignDetails.objectives || 'No especificados'}</p>
                 <p><strong>Notas:</strong> {selectedCampaignDetails.notes || 'Ninguna'}</p>
-                <Card className="mt-4 bg-slate-50 dark:bg-theme-davy-dark/30">
-                  <CardHeader><CardTitle className="text-md">Métricas de Rendimiento (Simuladas)</CardTitle></CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2 text-sm">
-                    {(() => {
-                      const k = selectedCampaignDetails.kpis || initialCampaignForm.kpis;
-                      return (
-                        <>
-                          <p><strong>Impresiones:</strong> {(k.impressions ?? 0).toLocaleString()}</p>
-                          <p><strong>Clicks:</strong> {(k.clicks ?? 0).toLocaleString()}</p>
-                          <p><strong>Conversiones:</strong> {(k.conversions ?? 0).toLocaleString()}</p>
-                          <p><strong>CTR:</strong> {k.ctr ?? '0%'}</p>
-                          <p><strong>CPC:</strong> {k.cpc ?? '$0.00'}</p>
-                          <p><strong>CPA:</strong> {k.cpa ?? '$0.00'}</p>
-                        </>
-                      );
-                    })()}
-                  </CardContent>
-                </Card>
+                <div className="lab-panel p-4 text-sm text-muted-foreground">Las métricas de esta plataforma todavía no están conectadas. Consulta las oportunidades registradas por campaña en Resultados de marketing.</div>
               </div>
             </ScrollArea>
           )}

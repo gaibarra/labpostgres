@@ -43,7 +43,7 @@ export const generateBillingReportPDF = async (reportData) => {
       order.selected_items.forEach((item, itemIndex) => {
         const row = [];
         if (orderIndex === 0 && itemIndex === 0) {
-          row.push({ content: patientName, rowSpan: totalRowsForPatient, styles: { valign: 'top', fontStyle: 'bold' } });
+          row.push({ content: patientData.name||patientName, rowSpan: totalRowsForPatient, styles: { valign: 'top', fontStyle: 'bold' } });
         }
         if (itemIndex === 0) {
           row.push({ content: order.folio, rowSpan: order.selected_items.length, styles: { valign: 'top' } });

@@ -22,16 +22,6 @@ async function authMiddleware(req, _res, next) {
       incJtiBlacklistHit();
       return next(new AppError(401, 'Token revocado', 'TOKEN_REVOKED'));
     }
-    // Validar versión de token del usuario (si columna existe y payload incluye tv)
-    if (payload.id && typeof payload.tv !== 'undefined') {
-      try {
-        const { rows } = await pool.query('SELECT token_version FROM users WHERE id=$1', [payload.id]);
-        if (rows[0]?.token_version && rows[0].token_version !== payload.tv) {
-          incVersionMismatch();
-          return next(new AppError(401, 'Token desactualizado', 'TOKEN_VERSION_MISMATCH'));
-        }
-      } catch(_) { /* ignorar silenciosamente para no bloquear si no existe columna */ }
-    }
   req.user = payload;
   // Ensure id populated (some tokens may use sub instead of id)
   if (!req.user.id && req.user.sub) req.user.id = req.user.sub;
@@ -44,10 +34,15 @@ async function authMiddleware(req, _res, next) {
   }
   // Exponer también en req.auth para middleware multi-tenant (consistencia con tenantResolver expectation)
   req.auth = payload;
+    if(req.accountChecked)req.user.role=req.currentAccountRole;
     req.authToken = token; // almacenar el token crudo para revocación posterior en logout
+    await require('../services/administration').refreshAccount(req);
+    await require('../platform/policy').checkRequest(req);
     next();
   } catch (e) {
-    return next(new AppError(401, 'Token no válido', 'TOKEN_INVALID'));
+    if(e instanceof AppError)return next(e);
+    if (e instanceof jwt.JsonWebTokenError) return next(new AppError(401, 'Token no válido', 'TOKEN_INVALID'));
+    return next(new AppError(503, 'No se pudo comprobar la sesión. Intenta nuevamente.', 'AUTH_UNAVAILABLE'));
   }
 }
 

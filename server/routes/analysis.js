@@ -6,6 +6,7 @@ const { parsePagination, buildSearchFilter } = require('../utils/pagination');
 const { AppError } = require('../utils/errors');
 const { hashCatalog } = require('../utils/catalogHash');
 const { CATEGORIES } = require('../utils/analysisCategories');
+const { deleteAnalysisHandler } = require('../services/deleteAnalysis');
 
 const router = express.Router();
 function activePool(req){ return req.tenantPool || pool; }
@@ -1112,9 +1113,7 @@ router.put('/:id', auth, requirePermission('studies','update'), audit('update','
   }
 });
 
-router.delete('/:id', auth, requirePermission('studies','delete'), audit('delete','analysis', req=>req.params.id), async (req, res, next) => {
-  try { const { rowCount } = await activePool(req).query('DELETE FROM analysis WHERE id=$1', [req.params.id]); if(!rowCount) return next(new AppError(404,'Estudio no encontrado','ANALYSIS_NOT_FOUND')); res.status(204).send(); } catch(e){ console.error(e); next(new AppError(500,'Error eliminando estudio','ANALYSIS_DELETE_FAIL')); }
-});
+router.delete('/:id', auth, requirePermission('studies','delete'), audit('delete','analysis', req=>req.params.id), deleteAnalysisHandler(activePool));
 
 router.get('/:id/parameters', auth, requirePermission('studies','read'), async (req,res)=>{
   try { const { rows } = await activePool(req).query('SELECT * FROM analysis_parameters WHERE analysis_id=$1 ORDER BY position NULLS LAST, created_at', [req.params.id]); res.json(rows); } catch(e){ console.error(e); res.status(500).json({ error:'Error listando parámetros'});} });

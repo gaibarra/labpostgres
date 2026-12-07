@@ -96,7 +96,7 @@ app.options(/.*/, cors());
 app.use(requestId());
 app.use(httpLogger);
 app.use(security);
-app.use(express.json());
+app.use(require('./middleware/jsonBody'));
 app.use(express.urlencoded({ extended: true }));
 app.use(metricsMiddleware);
 app.use(cookieParser());
@@ -114,6 +114,15 @@ app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', immutable: false 
 app.get('/', (req, res) => {
   res.send('API del Laboratorio funcionando!');
 });
+
+// Independent platform identity and signed billing notifications. Explicit rollout switch.
+if (process.env.PLATFORM_ENABLED === '1') {
+  const platform = require('./platform/routes');
+  app.use('/api/platform', platform.createPlatformRouter());
+  app.use('/api/platform-public', platform.createPublicRouter());
+  app.use('/api/billing/mercadopago/webhook', platform.createWebhookRouter());
+  app.use('/api/subscription', platform.createSubscriptionRouter());
+}
 
 // Rutas Auth
 const authRoutes = require('./routes/auth');
@@ -144,6 +153,11 @@ function registerRoute(path, router, opts = {}) {
   }
 }
 
+// Patient portal uses its own scoped sessions, never staff JWT authentication.
+const { createPatientPortalRouter, resolvePortalPool } = require('./routes/patientPortal');
+app.use('/api/patient-portal', createPatientPortalRouter(resolvePortalPool));
+app.use('/api/referrer-portal', require('./routes/referrerPortal').createReferrerPortalRouter(resolvePortalPool));
+
 // Rutas Pacientes
 const patientRoutes = require('./routes/patients');
 registerRoute('/api/patients', patientRoutes, { tenant: true });
@@ -155,6 +169,8 @@ registerRoute('/api/work-orders', workOrderRoutes, { tenant: true });
 // Rutas Quotes
 const quotesRoutes = require('./routes/quotes');
 registerRoute('/api/quotes', quotesRoutes, { tenant: true });
+
+registerRoute('/api/administration', require('./routes/administration'), {tenant:true});
 
 // Rutas Usuarios (admin) (en muchos casos son globales al tenant)
 const userRoutes = require('./routes/users');
@@ -185,6 +201,7 @@ const analysisRoutes = require('./routes/analysis');
 registerRoute('/api/analysis', analysisRoutes, { tenant: true });
 const referrersRoutes = require('./routes/referrers');
 registerRoute('/api/referrers', referrersRoutes, { tenant: true });
+registerRoute('/api/referrer-portal-admin', require('./routes/referrerPortalAdmin'), { tenant: true });
 const packagesRoutes = require('./routes/packages');
 registerRoute('/api/packages', packagesRoutes, { tenant: true });
 // AI assist
@@ -262,7 +279,7 @@ app.use((err, _req, res, _next) => {
 let basePort = parseInt(process.env.PORT,10) || 4100;
 const strictPort = process.env.PORT_STRICT === '1';
 function start(port, attempts=0){
-  const srv = app.listen(port, () => {
+  const srv = app.listen(port, '127.0.0.1', () => {
     if (attempts>0 && !strictPort) console.log(`[SERVER] Usando puerto alternativo ${port}`);
     console.log(`Servidor corriendo en el puerto ${port}${strictPort ? ' (PORT_STRICT)' : ''}`);
   });

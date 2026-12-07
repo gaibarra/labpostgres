@@ -1,0 +1,5 @@
+import {it,expect,vi,afterEach} from 'vitest';
+import {apiClient} from '@/lib/apiClient';
+afterEach(()=>{vi.restoreAllMocks();window.history.replaceState(null,'','/');});
+it('preserves the tenant selector through the actual login client boundary',async()=>{const post=vi.spyOn(apiClient,'post').mockResolvedValue({user:{id:'test'}});await apiClient.auth.login({email:'shared@example.test',password:'test',tenant:'laboratorio_merida'});expect(post).toHaveBeenCalledWith('/auth/login',{email:'shared@example.test',password:'test',tenant:'laboratorio_merida'},{auth:false});});
+it('password recovery keeps the tenant context',async()=>{window.history.replaceState(null,'','/forgot-password?tenant=laboratorio_merida');const post=vi.spyOn(apiClient,'post').mockResolvedValue({success:true});await apiClient.auth.forgotPassword({email:'shared@example.test'});await apiClient.auth.resetPassword({token:'one-use',password:'new password'});expect(post.mock.calls[0][1].tenant).toBe('laboratorio_merida');expect(post.mock.calls[1][1].tenant).toBe('laboratorio_merida');});

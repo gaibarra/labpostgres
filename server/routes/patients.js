@@ -3,7 +3,6 @@ const { pool } = require('../db');
 const auth = require('../middleware/auth');
 const { AppError } = require('../utils/errors');
 const { requirePermission } = require('../middleware/permissions');
-const { sanitizeBody } = require('../middleware/sanitize');
 
 const router = express.Router();
 const { validate } = require('../middleware/validate');
@@ -60,129 +59,6 @@ function projectPatient(row){
   });
 }
 
-// --- Catálogo de análisis + parámetros (cache por tenant) -----------------
-const analysisCatalogCache = new WeakMap();
-const toPositiveInt = (value, fallback) => {
-  const num = Number(value);
-  return Number.isFinite(num) && num > 0 ? num : fallback;
-};
-const HISTORY_CATALOG_TTL_MS = toPositiveInt(process.env.PATIENT_HISTORY_CATALOG_CACHE_MS, 10 * 60 * 1000);
-
-function normalizeKeyToken(val) {
-  if (val == null) return null;
-  return String(val).trim().toLowerCase();
-}
-
-async function getAnalysisCatalog(req) {
-  const poolRef = activePool(req);
-  const now = Date.now();
-  let cached = analysisCatalogCache.get(poolRef);
-  if (!cached || (now - cached.ts) > HISTORY_CATALOG_TTL_MS) {
-    const { rows: studiesRows } = await poolRef.query('SELECT * FROM analysis');
-    const studyById = new Map();
-    const studyByExactKey = new Map();
-    const studyByNormalizedKey = new Map();
-    const paramGlobalById = new Map();
-    const registerKey = (key, value) => {
-      if (key == null) return;
-      const str = String(key);
-      studyByExactKey.set(str, value);
-      const norm = normalizeKeyToken(str);
-      if (norm) studyByNormalizedKey.set(norm, value);
-    };
-    const studyEntries = studiesRows.map((s) => {
-      const info = {
-        id: s.id,
-        name: s.name,
-        code: s.code,
-        clave: s.clave,
-        general_units: s.general_units,
-        parametersById: new Map(),
-        parametersByName: new Map()
-      };
-      studyById.set(String(s.id), info);
-      [s.id, s.code, s.clave, s.name].forEach((key) => registerKey(key, info));
-      return info;
-    });
-    if (studyEntries.length) {
-      const ids = studiesRows.map((s) => s.id);
-      const { rows: paramsRows } = await poolRef.query('SELECT id, analysis_id, name, unit FROM analysis_parameters WHERE analysis_id = ANY($1)', [ids]);
-      for (const pr of paramsRows) {
-        const parent = studyById.get(String(pr.analysis_id));
-        if (!parent) continue;
-        const paramIdKey = String(pr.id);
-        const paramData = { id: paramIdKey, name: pr.name, unit: pr.unit };
-        parent.parametersById.set(paramIdKey, paramData);
-        const normName = normalizeKeyToken(pr.name);
-        if (normName) parent.parametersByName.set(normName, paramData);
-        paramGlobalById.set(paramIdKey, { param: paramData, study: parent });
-      }
-    }
-    cached = {
-      ts: now,
-      data: {
-        studies: studyEntries,
-        studyByExactKey,
-        studyByNormalizedKey,
-        paramGlobalById
-      }
-    };
-    analysisCatalogCache.set(poolRef, cached);
-  }
-  return cached.data;
-}
-
-function resolveStudy(catalog, rawKey) {
-  if (!rawKey && rawKey !== 0) return null;
-  const keyStr = String(rawKey);
-  const direct = catalog.studyByExactKey.get(keyStr);
-  if (direct) return direct;
-  const norm = normalizeKeyToken(keyStr);
-  if (!norm) return null;
-  return catalog.studyByNormalizedKey.get(norm) || null;
-}
-
-function invalidateAnalysisCatalogCache(req) {
-  const poolRef = activePool(req);
-  const had = analysisCatalogCache.has(poolRef);
-  analysisCatalogCache.delete(poolRef);
-  return had;
-}
-
-function resolveParameter(studyInfo, catalog, payload) {
-  if (!payload || typeof payload !== 'object') return null;
-  const idKeys = ['parametroId','parameterId','parameter_id','idParametro','paramId','parametroID'];
-  for (const key of idKeys) {
-    const candidate = payload[key];
-    if (candidate == null) continue;
-    const idStr = String(candidate);
-    const fromStudy = studyInfo?.parametersById.get(idStr);
-    if (fromStudy) return { param: fromStudy, inferredStudy: studyInfo };
-    const global = catalog.paramGlobalById.get(idStr);
-    if (global) return { param: global.param, inferredStudy: global.study };
-  }
-  const nameKeys = ['parameterName','parametroNombre','parametro','nombreParametro','nombre','name'];
-  for (const key of nameKeys) {
-    const candidate = payload[key];
-    if (!candidate) continue;
-    const norm = normalizeKeyToken(candidate);
-    if (!norm) continue;
-    const fromStudy = studyInfo?.parametersByName.get(norm);
-    if (fromStudy) return { param: fromStudy, inferredStudy: studyInfo };
-  }
-  return null;
-}
-
-function pickFirst(payload, keys) {
-  if (!payload || typeof payload !== 'object') return null;
-  for (const key of keys) {
-    if (Object.prototype.hasOwnProperty.call(payload, key) && payload[key] != null && payload[key] !== '') {
-      return payload[key];
-    }
-  }
-  return null;
-}
-
 function splitFullName(name){
   if(!name) return { first_name: null, last_name: null };
   const parts = String(name).trim().split(/\s+/);
@@ -199,7 +75,7 @@ function normalizeSex(v){
   return null;
 }
 // List patients (basic). TODO: add pagination & filters
-router.get('/', auth, async (req, res, next) => {
+router.get('/', auth, requirePermission('patients','read'), async (req, res, next) => {
   try {
     const cols = await getPatientCols(req);
     const select = Array.from(cols).map((c) => c).join(', ');
@@ -215,6 +91,7 @@ router.get('/', auth, async (req, res, next) => {
     const offset = (page - 1) * pageSize;
     const searchTerm = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const filters = [];
+    if (cols.has('archived_at') && req.query.archived !== 'all') filters.push(req.query.archived === 'true' ? 'archived_at IS NOT NULL' : 'archived_at IS NULL');
     const params = [];
 
     if (searchTerm) {
@@ -230,7 +107,11 @@ router.get('/', auth, async (req, res, next) => {
         if (!cols.has(column)) return;
         searchClauses.push(`LOWER(COALESCE(${column}::text,'')) LIKE $${lowerIdx}`);
       };
-      ['full_name','first_name','last_name','email','document_number','external_id','sex','address','clinical_history'].forEach(addLowerClause);
+      ['full_name','first_name','last_name','email','document_number','external_id','sex','address','record_number'].forEach(addLowerClause);
+      if (cols.has('record_number') && /^p\d+$/i.test(collapsed)) {
+        params.push(collapsed.slice(1).replace(/^0+(?=\d)/, ''));
+        searchClauses.push(`record_number::text = $${params.length}`);
+      }
       if (cols.has('phone')) searchClauses.push(`COALESCE(phone::text,'') ILIKE $${rawIdx}`);
       if (cols.has('phone_number')) searchClauses.push(`COALESCE(phone_number::text,'') ILIKE $${rawIdx}`);
       if (cols.has('id')) searchClauses.push(`LOWER(id::text) LIKE $${lowerIdx}`);
@@ -271,7 +152,7 @@ router.get('/', auth, async (req, res, next) => {
       OFFSET $${params.length + 2}
     `;
     const { rows } = await ap.query(paginatedQuery, [...params, pageSize, offset]);
-    const total = rows.length ? Number(rows[0]._total) : 0;
+    const total = rows.length ? Number(rows[0]._total) : Number((await ap.query(`SELECT COUNT(*)::int AS total FROM patients ${whereClause}`, params)).rows[0].total);
     const data = rows.map((row) => {
       const { _total, ...rest } = row;
       return projectPatient(rest);
@@ -295,6 +176,28 @@ router.get('/', auth, async (req, res, next) => {
 });
 
 // Simple count endpoint for dashboard efficiency (keep /count and /count/all for compatibility)
+router.get('/access', auth, async (req,res,next) => {
+  try {
+    const permitted = (module,action) => new Promise((resolve,reject) => requirePermission(module,action)(req,res,err => !err ? resolve(true) : err.status===403 ? resolve(false) : reject(err)));
+    const permissions = {};
+    for (const action of ['read','create','update','delete']) permissions[action] = await permitted('patients',action);
+    permissions.newOrder = await permitted('work_orders','create');
+    permissions.shareHistory = permissions.update && await permitted('orders','send_report');
+    res.json(permissions);
+  } catch(err) { next(err); }
+});
+router.get('/duplicates', auth, requirePermission('patients','read'), async (req,res,next) => {
+  try {
+    const name = String(req.query.name || '').trim().replace(/\s+/g,' ');
+    const dob = normalizeCivilDate(String(req.query.dob || ''));
+    if (name.length < 3 || !dob) return res.json([]);
+    const { rows } = await activePool(req).query(`SELECT id, record_number, full_name, date_of_birth, archived_at FROM patients
+      WHERE date_of_birth=$1 AND translate(lower(regexp_replace(trim(full_name),'\\s+',' ','g')),'áéíóúüñ','aeiouun')=translate(lower($2),'áéíóúüñ','aeiouun')
+      AND ($3::text IS NULL OR id::text<>$3) ORDER BY id LIMIT 10`,[dob,name,req.query.exclude || null]);
+    res.json(rows.map(projectPatient));
+  } catch(err) { next(err); }
+});
+
 router.get('/count', auth, requirePermission('patients','read'), async (req,res,next)=>{
   try { const { rows } = await activePool(req).query('SELECT COUNT(*)::int AS total FROM patients'); res.json({ total: rows[0].total }); }
   catch(e){ console.error(e); next(new AppError(500,'Error contando pacientes','PATIENT_COUNT_FAIL')); }
@@ -317,9 +220,9 @@ router.get('/schema', auth, requirePermission('patients','read'), async (req,res
   }
 });
 
-// Admin utility: invalida la caché del catálogo de análisis usado por el historial clínico
+// Compatibility endpoint: history now reads recorded metadata without a catalog cache.
 router.post('/history-cache/invalidate', auth, requirePermission('studies','update'), (req,res)=>{
-  const previouslyWarm = invalidateAnalysisCatalogCache(req);
+  const previouslyWarm = false;
   res.json({
     cleared: true,
     previouslyWarm,
@@ -328,8 +231,8 @@ router.post('/history-cache/invalidate', auth, requirePermission('studies','upda
   });
 });
 
-router.post('/', auth, sanitizeBody(['full_name','email','phone_number']), validate(createPatientSchema), audit('create','patient', (req,r)=>r.locals?.createdId, (req,r)=>({ body: req.body })), async (req, res, next) => {
-  let { full_name, date_of_birth, sex, email, phone_number, address, contact_name, contact_phone, clinical_history } = req.body || {};
+router.post('/', auth, requirePermission('patients','create'), validate(createPatientSchema), audit('create','patient', (req,r)=>r.locals?.createdId, (req,r)=>({ body: req.body })), async (req, res, next) => {
+  let { full_name, date_of_birth, sex, email, phone_number, address, contact_name, contact_phone, clinical_history, preferred_contact, contact_relationship } = req.body || {};
   if (typeof date_of_birth === 'string') date_of_birth = normalizeCivilDate(date_of_birth);
   sex = normalizeSex(sex);
   if (!full_name) return next(new AppError(400,'full_name requerido','FULL_NAME_REQUIRED'));
@@ -353,6 +256,8 @@ router.post('/', auth, sanitizeBody(['full_name','email','phone_number']), valid
   if (cols.has('contact_name')) insertable.contact_name = contact_name || null;
   if (cols.has('contact_phone')) insertable.contact_phone = contact_phone || null;
   if (cols.has('clinical_history')) insertable.clinical_history = clinical_history || null;
+    if(cols.has('preferred_contact')) insertable.preferred_contact=preferred_contact || null;
+    if(cols.has('contact_relationship')) insertable.contact_relationship=contact_relationship || null;
     const names = Object.keys(insertable);
     const values = names.map((k)=>insertable[k]);
     if(!names.length) return next(new AppError(500,'Esquema patients sin columnas utilizables','PATIENT_SCHEMA_INVALID'));
@@ -371,7 +276,7 @@ router.post('/', auth, sanitizeBody(['full_name','email','phone_number']), valid
   }
 });
 
-router.get('/:id', auth, async (req, res, next) => {
+router.get('/:id', auth, requirePermission('patients','read'), async (req, res, next) => {
   try {
     const { rows } = await activePool(req).query('SELECT * FROM patients WHERE id=$1', [req.params.id]);
     if (!rows[0]) return next(new AppError(404,'Paciente no encontrado','PATIENT_NOT_FOUND'));
@@ -379,100 +284,30 @@ router.get('/:id', auth, async (req, res, next) => {
   } catch (e) { console.error('[PATIENT_GET_FAIL]', e); next(new AppError(500,'Error obteniendo paciente','PATIENT_GET_FAIL')); }
 });
 
-// Historial clínico agregado (resultados por estudio/parámetro) listo para UI
-// Construido a partir de work_orders.results (JSONB) con compatibilidad para claves legacy.
-router.get('/:id/history', auth, async (req, res, next) => {
-  try {
-    const ap = activePool(req);
-    // 1) Paciente (para futuras mejoras como rangos específicos); hoy lo devolvemos por conveniencia
-    const pQ = await ap.query('SELECT * FROM patients WHERE id=$1', [req.params.id]);
-    if (!pQ.rows[0]) return next(new AppError(404,'Paciente no encontrado','PATIENT_NOT_FOUND'));
-    const patient = projectPatient(pQ.rows[0]);
-    const catalog = await getAnalysisCatalog(req);
-    const statusFilter = ['Concluida','Reportada','Entregada'];
-    const historyQuery = `
-      SELECT
-        wo.id AS order_id,
-        wo.folio,
-        wo.order_date,
-        wo.status,
-        se.study_key,
-        payload.result_entry
-      FROM work_orders wo
-      JOIN LATERAL jsonb_each(
-        CASE
-          WHEN wo.results IS NULL OR jsonb_typeof(wo.results) <> 'object' THEN '{}'::jsonb
-          ELSE wo.results
-        END
-      ) AS se(study_key, study_payload) ON TRUE
-      JOIN LATERAL (
-        SELECT arr.elem AS result_entry
-        FROM jsonb_array_elements(
-          CASE WHEN jsonb_typeof(se.study_payload) = 'array' THEN se.study_payload ELSE '[]'::jsonb END
-        ) AS arr(elem)
-        UNION ALL
-        SELECT obj.value
-        FROM jsonb_each(
-          CASE WHEN jsonb_typeof(se.study_payload) = 'object' THEN se.study_payload ELSE '{}'::jsonb END
-        ) AS obj(key, value)
-      ) AS payload ON TRUE
-      WHERE wo.patient_id = $1
-        AND wo.status = ANY($2)
-        AND wo.results IS NOT NULL
-      ORDER BY wo.order_date
-    `;
-    const { rows: historyRows } = await ap.query(historyQuery, [req.params.id, statusFilter]);
-
-    const safeNum = (raw) => {
-      if (raw == null || raw === '') return { isNum: false, out: null };
-      const n = (typeof raw === 'string') ? parseFloat(raw.replace(',', '.')) : Number(raw);
-      if (Number.isFinite(n)) return { isNum: true, out: String(n) };
-      return { isNum: false, out: String(raw) };
-    };
-
-    const valueKeys = ['valor','value','resultado','result','valor_obtenido','valorObtenido'];
-    const textValueKeys = ['texto','text','valorTexto','valor_texto'];
-    const unitKeys = ['unit','unidad','units'];
-
-    const out = [];
-    for (const row of historyRows) {
-      const payload = row.result_entry;
-      if (!payload || typeof payload !== 'object') continue;
-      let studyInfo = resolveStudy(catalog, row.study_key);
-      const paramResolution = resolveParameter(studyInfo, catalog, payload);
-      if (!paramResolution) continue;
-      const paramInfo = paramResolution.param;
-      if (!studyInfo && paramResolution.inferredStudy) {
-        studyInfo = paramResolution.inferredStudy;
-      }
-      if (!studyInfo) continue;
-      const rawValue = pickFirst(payload, valueKeys) ?? pickFirst(payload, textValueKeys);
-      const numeric = safeNum(rawValue);
-      const resultValue = numeric.out ?? (rawValue != null ? String(rawValue) : null);
-      const unit = paramInfo.unit || studyInfo.general_units || pickFirst(payload, unitKeys) || 'N/A';
-      out.push({
-        date: row.order_date,
-        folio: row.folio,
-        studyId: studyInfo.id,
-        studyName: studyInfo.name || String(row.study_key),
-        parameterId: paramInfo.id,
-        parameterName: paramInfo.name,
-        result: resultValue,
-        isNumeric: !!numeric.isNum,
-        unit
-      });
-    }
-
-    out.sort((a,b)=> new Date(b.date) - new Date(a.date));
-    const chartableParams = Array.from(new Set(out.filter(r => r.isNumeric).map(r => r.parameterName)));
-    res.json({ patient, results: out, chartableParameters: chartableParams });
-  } catch (e) {
-    console.error('[PATIENT_HISTORY_FAIL]', e.code || e.message, e.detail || '');
-    next(new AppError(500,'Error obteniendo historial','PATIENT_HISTORY_FAIL'));
-  }
+router.get('/:id/history', auth, requirePermission('patients','read'), async (req,res,next) => {
+  try { res.json(await require('../services/patientHistory').getPatientHistory(activePool(req), req.params.id)); }
+  catch(err) { next(err); }
 });
 
-router.put('/:id', auth, sanitizeBody(['full_name','email','phone_number']), validate(updatePatientSchema), audit('update','patient', req=>req.params.id, (req)=>({ body: req.body })), async (req, res, next) => {
+router.patch('/:id/archive', auth, requirePermission('patients','update'), async (req,res,next) => {
+  try {
+    if (typeof req.body?.archived !== 'boolean') throw new AppError(400,'Indica si deseas archivar o restaurar','INVALID_ARCHIVE');
+    res.json(await require('../services/patientRecords').archivePatient(activePool(req),req.params.id,req.body.archived,req.user.id));
+  } catch(err) { next(err); }
+});
+router.post('/:id/portal-access', auth, requirePermission('patients','update'), requirePermission('orders','send_report'), async (req,res,next) => {
+  try {
+    const access = await require('../services/patientPortal').issueAccess(activePool(req),req.params.id,req.user.id);
+    const tenant = req.auth?.tenant_id || req.user?.tenant_id || 'local';
+    res.set('Cache-Control','no-store').json({ ...access, path: `/mi-historial/${tenant}#access=${access.token}`, token: undefined });
+  } catch(err) { next(err); }
+});
+router.delete('/:id/portal-access', auth, requirePermission('patients','update'), requirePermission('orders','send_report'), async (req,res,next) => {
+  try { await require('../services/patientPortal').revokeAccess(activePool(req),req.params.id,req.user.id); res.status(204).send(); }
+  catch(err) { next(err); }
+});
+
+router.put('/:id', auth, requirePermission('patients','update'), validate(updatePatientSchema), audit('update','patient', req=>req.params.id, (req)=>({ body: req.body })), async (req, res, next) => {
   let retriedSchema = false; // para 42703
   let retriedGenerated = false; // para 428C9
   for(;;){
@@ -493,12 +328,13 @@ router.put('/:id', auth, sanitizeBody(['full_name','email','phone_number']), val
       if(Object.prototype.hasOwnProperty.call(req.body,'email') && cols.has('email')){ updates.push(`email=$${values.length+1}`); values.push(req.body.email||null); }
       if(Object.prototype.hasOwnProperty.call(req.body,'phone_number')){
         if (cols.has('phone')) { updates.push(`phone=$${values.length+1}`); values.push(req.body.phone_number||null); }
-        else if (cols.has('phone_number')) { updates.push(`phone_number=$${values.length+1}`); values.push(req.body.phone_number||null); }
+        if (cols.has('phone_number')) { updates.push(`phone_number=$${values.length+1}`); values.push(req.body.phone_number||null); }
       }
   if(Object.prototype.hasOwnProperty.call(req.body,'address') && cols.has('address')){ updates.push(`address=$${values.length+1}`); values.push(req.body.address||null); }
   if(Object.prototype.hasOwnProperty.call(req.body,'contact_name') && cols.has('contact_name')){ updates.push(`contact_name=$${values.length+1}`); values.push(req.body.contact_name||null); }
   if(Object.prototype.hasOwnProperty.call(req.body,'contact_phone') && cols.has('contact_phone')){ updates.push(`contact_phone=$${values.length+1}`); values.push(req.body.contact_phone||null); }
   if(Object.prototype.hasOwnProperty.call(req.body,'clinical_history') && cols.has('clinical_history')){ updates.push(`clinical_history=$${values.length+1}`); values.push(req.body.clinical_history||null); }
+      for (const field of ['preferred_contact','contact_relationship']) if(Object.hasOwn(req.body,field) && cols.has(field)){ updates.push(`${field}=$${values.length+1}`); values.push(req.body[field]||null); }
       if(!updates.length) return next(new AppError(400,'Nada para actualizar','NO_UPDATE_FIELDS'));
       values.push(req.params.id);
       const { rows } = await activePool(req).query(`UPDATE patients SET ${updates.join(', ')} WHERE id=$${values.length} RETURNING *`, values);
@@ -541,12 +377,11 @@ router.put('/:id', auth, sanitizeBody(['full_name','email','phone_number']), val
   }
 });
 
-router.delete('/:id', auth, audit('delete','patient', req=>req.params.id), async (req, res, next) => {
+router.delete('/:id', auth, requirePermission('patients','delete'), audit('delete','patient', req=>req.params.id), async (req, res, next) => {
   try {
-  const { rowCount } = await activePool(req).query('DELETE FROM patients WHERE id=$1', [req.params.id]);
-    if (!rowCount) return next(new AppError(404,'Paciente no encontrado','PATIENT_NOT_FOUND'));
+  await require('../services/patientRecords').deletePatient(activePool(req), req.params.id);
     res.status(204).send();
-  } catch (e) { console.error(e); next(new AppError(500,'Error eliminando paciente','PATIENT_DELETE_FAIL')); }
+  } catch (e) { next(e); }
 });
 
 module.exports = router;

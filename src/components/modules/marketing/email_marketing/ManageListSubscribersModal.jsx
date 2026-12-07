@@ -13,26 +13,21 @@ const ManageListSubscribersModal = ({ list, allSubscribers, isOpen, onClose, onL
   const { toast } = useToast();
   const [selectedSubscriberIds, setSelectedSubscriberIds] = useState(new Set());
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError,setLoadError]=useState(''),[loadedListId,setLoadedListId]=useState(null);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const listId=list?.id;
   useEffect(() => {
-    const fetchListSubscribers = async () => {
-      if (list) {
-        setIsLoading(true);
-        try {
-          const data = await apiClient.get(`/marketing/email/lists`);
-          // find list subscribers from aggregated endpoint (fallback: separate endpoint could be added)
-          const { data: raw } = { data: [] }; // placeholder removed; we rely on dedicated endpoint soon
-        } catch (e) {
-          // fallback: ignore
-        } finally { setIsLoading(false); }
-      }
-    };
-
-    if (isOpen) {
-      fetchListSubscribers();
-    }
-  }, [list, isOpen, toast]);
+    let live=true;
+    setLoadedListId(null);setSelectedSubscriberIds(new Set());setLoadError('');
+    if(!isOpen||!listId)return()=>{live=false;};
+    setIsLoading(true);
+    apiClient.get(`/marketing/email/lists/${listId}/subscribers`).then(ids=>{
+      if(!Array.isArray(ids))throw new Error('Respuesta de lista inválida.');
+      if(live){setSelectedSubscriberIds(new Set(ids));setLoadedListId(listId);}
+    }).catch(error=>{if(live)setLoadError(error.message||'No se pudo cargar la lista. Ciérrala y vuelve a abrirla para reintentar.');}).finally(()=>{if(live)setIsLoading(false);});
+    return()=>{live=false;};
+  }, [listId,isOpen]);
 
   const handleToggleSubscriber = (subscriberId) => {
     setSelectedSubscriberIds(prev => {
@@ -47,7 +42,7 @@ const ManageListSubscribersModal = ({ list, allSubscribers, isOpen, onClose, onL
   };
 
   const handleSave = async () => {
-    if (!list) return;
+    if (!list || loadedListId!==list.id || loadError) return;
 
     setIsLoading(true);
     try {
@@ -67,11 +62,11 @@ const ManageListSubscribersModal = ({ list, allSubscribers, isOpen, onClose, onL
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Gestionar Suscriptores</DialogTitle>
           <DialogDescription>
-            Añade o elimina suscriptores para la lista "{list?.name}".
+            Añade o elimina suscriptores para la lista &quot;{list?.name}&quot;.
           </DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
@@ -104,9 +99,9 @@ const ManageListSubscribersModal = ({ list, allSubscribers, isOpen, onClose, onL
             )}
           </ScrollArea>
         </div>
-        <DialogFooter>
+        {loadError&&<p role="alert" className="text-sm text-destructive">{loadError}</p>}<DialogFooter>
           <DialogClose asChild><Button variant="outline">Cancelar</Button></DialogClose>
-          <Button onClick={handleSave} disabled={isLoading}>
+          <Button onClick={handleSave} disabled={isLoading||loadedListId!==list?.id||!!loadError}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : 'Guardar Cambios'}
           </Button>
         </DialogFooter>

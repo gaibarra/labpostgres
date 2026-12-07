@@ -149,15 +149,15 @@ const LabInfoSettings = ({ settings, handleInputChange }) => {
                   )}
                 </div>
                 <div className="flex-1">
-                  <Button asChild variant="outline" disabled={isUploading}>
+                  <Button type="button" asChild variant="outline" disabled={isUploading}>
                     <Label className="cursor-pointer">
                       {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                       {isUploading ? 'Subiendo...' : 'Subir Logo'}
-                      <Input type="file" className="sr-only" onChange={handleLogoUpload} accept="image/png, image/jpeg, image/svg+xml" disabled={isUploading} />
+                      <input type="file" className="sr-only" onChange={handleLogoUpload} accept="image/png, image/jpeg, image/svg+xml" disabled={isUploading} />
                     </Label>
                   </Button>
                   {(uiSettings.logoUrl || labInfo.logoUrl) && (
-                    <Button variant="ghost" size="icon" onClick={removeLogo} className="ml-2 text-red-500 hover:text-red-700">
+                    <Button type="button" variant="ghost" size="icon" onClick={removeLogo} className="ml-2 text-red-500 hover:text-red-700">
                       <XCircle className="h-5 w-5" />
                     </Button>
                   )}

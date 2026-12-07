@@ -36,7 +36,7 @@ async function ensureWorkOrderColumns(req) {
 }
 
 function assertSchemaColumns(cols, payload, ctx = 'work_orders') {
-  const critical = ['institution_reference', 'results', 'validation_notes', 'report_extra_description', 'report_extra_diagnosis', 'report_extra_notes'];
+  const critical = ['quote_id', 'institution_reference', 'results', 'validation_notes', 'report_extra_description', 'report_extra_diagnosis', 'report_extra_notes'];
   const missing = critical.filter((field) => Object.prototype.hasOwnProperty.call(payload || {}, field) && !cols.has(field));
   if (missing.length) {
     throw new AppError(400,
@@ -51,7 +51,7 @@ function invalidateWorkOrderColumns() {
 }
 
 // List work orders with pagination + search (patient-aware)
-router.get('/', auth, async (req, res, next) => {
+router.get('/', auth, requirePermission('work_orders', 'read'), async (req, res, next) => {
   const parsePositiveInt = (val, fallback) => {
     const parsed = parseInt(val, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -107,6 +107,9 @@ router.get('/', auth, async (req, res, next) => {
     filters.push(`(${searchClauses.join(' OR ')})`);
   }
 
+  try { require('../services/orderFilters').appendOrderFilters(req.query, params, filters); }
+  catch (err) { return next(err); }
+
   const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   const fromClause = `
     FROM work_orders wo
@@ -132,7 +135,7 @@ router.get('/', auth, async (req, res, next) => {
              ) AS patient_name
       ${fromClause}
       ${whereClause}
-      ORDER BY wo.order_date DESC NULLS LAST, wo.created_at DESC NULLS LAST
+      ORDER BY wo.order_date ${req.query.attention === '1' ? 'ASC' : 'DESC'} NULLS LAST, wo.created_at DESC NULLS LAST, wo.id
       LIMIT $${params.length + 1}
       OFFSET $${params.length + 2}
     `;
@@ -182,153 +185,18 @@ router.get('/count/all', auth, requirePermission('work_orders', 'read'), async (
   catch (e) { console.error(e); next(new AppError(500, 'Error contando órdenes', 'ORDER_COUNT_FAIL')); }
 });
 
-// Dashboard Stats - KPIs de valor agregado
-router.get('/stats', auth, requirePermission('work_orders', 'read'), async (req, res, next) => {
-  try {
-    const ap = activePool(req);
-    const today = new Date().toISOString().split('T')[0];
-    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+require('../services/dashboard').registerDashboardRoutes(router, { auth, requirePermission, activePool });
 
-    // Ejecutar queries en paralelo
-    const [
-      ordersToday,
-      ordersWeek,
-      ordersMonth,
-      statusCounts,
-      revenueToday,
-      revenueWeek,
-      avgDeliveryTime,
-      topStudies
-    ] = await Promise.all([
-      // Órdenes de hoy
-      ap.query(`SELECT COUNT(*)::int AS count FROM work_orders WHERE order_date >= $1`, [today]),
-      // Órdenes última semana
-      ap.query(`SELECT COUNT(*)::int AS count FROM work_orders WHERE order_date >= $1`, [weekAgo]),
-      // Órdenes último mes
-      ap.query(`SELECT COUNT(*)::int AS count FROM work_orders WHERE order_date >= $1`, [monthAgo]),
-      // Conteo por estado
-      ap.query(`
-        SELECT status, COUNT(*)::int AS count 
-        FROM work_orders 
-        WHERE order_date >= $1
-        GROUP BY status
-      `, [monthAgo]),
-      // Ingresos de hoy
-      ap.query(`SELECT COALESCE(SUM(total_price), 0)::numeric AS total FROM work_orders WHERE order_date >= $1`, [today]),
-      // Ingresos última semana
-      ap.query(`SELECT COALESCE(SUM(total_price), 0)::numeric AS total FROM work_orders WHERE order_date >= $1`, [weekAgo]),
-      // Tiempo promedio de entrega (de Pendiente a Entregada) en horas
-      ap.query(`
-        SELECT AVG(EXTRACT(EPOCH FROM (updated_at - created_at))/3600)::numeric AS avg_hours
-        FROM work_orders 
-        WHERE status = 'Entregada' 
-        AND updated_at IS NOT NULL 
-        AND order_date >= $1
-      `, [monthAgo]).catch(() => ({ rows: [{ avg_hours: null }] })),
-      // Top 5 estudios más solicitados (del último mes)
-      ap.query(`
-        SELECT 
-          item->>'name' AS study_name,
-          COUNT(*)::int AS count
-        FROM work_orders,
-        jsonb_array_elements(selected_items) AS item
-        WHERE order_date >= $1
-        GROUP BY item->>'name'
-        ORDER BY count DESC
-        LIMIT 5
-      `, [monthAgo]).catch(() => ({ rows: [] }))
-    ]);
-
-    // Calcular tasa de conversión
-    const statusMap = {};
-    (statusCounts.rows || []).forEach(r => { statusMap[r.status] = r.count; });
-    const completed = (statusMap['Reportada'] || 0) + (statusMap['Entregada'] || 0);
-    const total = ordersMonth.rows[0]?.count || 0;
-    const conversionRate = total > 0 ? ((completed / total) * 100).toFixed(1) : 0;
-
-    res.json({
-      ordersToday: ordersToday.rows[0]?.count || 0,
-      ordersWeek: ordersWeek.rows[0]?.count || 0,
-      ordersMonth: ordersMonth.rows[0]?.count || 0,
-      revenueToday: parseFloat(revenueToday.rows[0]?.total || 0),
-      revenueWeek: parseFloat(revenueWeek.rows[0]?.total || 0),
-      avgDeliveryTimeHours: avgDeliveryTime.rows[0]?.avg_hours
-        ? parseFloat(avgDeliveryTime.rows[0].avg_hours).toFixed(1)
-        : null,
-      conversionRate: parseFloat(conversionRate),
-      topStudies: topStudies.rows || [],
-      statusBreakdown: statusMap
-    });
-  } catch (e) {
-    console.error('[ORDER_STATS_FAIL]', e);
-    next(new AppError(500, 'Error obteniendo estadísticas', 'ORDER_STATS_FAIL'));
-  }
-});
-
-// Status summary para gráfico de dona
-router.get('/status-summary', auth, requirePermission('work_orders', 'read'), async (req, res, next) => {
-  try {
-    const ap = activePool(req);
-    const daysBack = parseInt(req.query.days, 10) || 30;
-    const since = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-    const { rows } = await ap.query(`
-      SELECT 
-        COALESCE(status, 'Sin estado') AS status, 
-        COUNT(*)::int AS count
-      FROM work_orders 
-      WHERE order_date >= $1
-      GROUP BY status
-      ORDER BY count DESC
-    `, [since]);
-
-    // Mapear a colores para el chart
-    const colorMap = {
-      'Pendiente': '#FBBF24',
-      'Procesando': '#F97316',
-      'Concluida': '#3B82F6',
-      'Reportada': '#22C55E',
-      'Entregada': '#10B981',
-      'Cancelada': '#EF4444',
-      'Sin estado': '#9CA3AF'
-    };
-
-    res.json({
-      data: rows.map(r => ({
-        name: r.status,
-        value: r.count,
-        color: colorMap[r.status] || '#6B7280'
-      })),
-      total: rows.reduce((acc, r) => acc + r.count, 0),
-      period: `${daysBack} días`
-    });
-  } catch (e) {
-    console.error('[ORDER_STATUS_SUMMARY_FAIL]', e);
-    next(new AppError(500, 'Error obteniendo resumen de estados', 'ORDER_STATUS_SUMMARY_FAIL'));
-  }
-});
-
-// Recent orders (limit param, default 10)
-router.get('/recent', auth, requirePermission('work_orders', 'read'), async (req, res, next) => {
-  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 50);
-  let q = 'SELECT * FROM work_orders';
-  const params = [];
-  if (req.query.since) { q += ' WHERE order_date >= $1'; params.push(req.query.since); }
-  q += ' ORDER BY order_date DESC LIMIT $' + (params.length + 1);
-  params.push(limit);
-  try { const { rows } = await activePool(req).query(q, params); res.json(rows); }
-  catch (e) { console.error(e); next(new AppError(500, 'Error listando órdenes recientes', 'ORDER_RECENT_FAIL')); }
-});
-
-router.post('/', auth, validate(createWorkOrderSchema), audit('create', 'work_order', (req, r) => r.locals?.createdId, (req) => ({ body: req.body })), async (req, res, next) => {
+router.post('/', auth, requirePermission('work_orders', 'create'), validate(createWorkOrderSchema), audit('create', 'work_order', (req, r) => r.locals?.createdId, (req) => ({ body: req.body })), async (req, res, next) => {
   const { folio, patient_id, referring_entity_id, referring_doctor_id, institution_reference, status, selected_items, total_price, subtotal, descuento, anticipo, notas, results, validation_notes, order_date, report_extra_description, report_extra_diagnosis, report_extra_notes } = req.body || {};
   try {
     const cols = await ensureWorkOrderColumns(req);
     assertSchemaColumns(cols, req.body);
-    const jsonbFields = new Set(['selected_items', 'results']);
+    const jsonbFields = new Set(['selected_items', 'results', 'quote_snapshot']);
     // Campos posibles que podríamos insertar desde el payload
     const possibleFields = {
+      quote_id: req.body.quote_id,
+      quote_snapshot: null,
       folio,
       patient_id,
       referring_entity_id,
@@ -366,12 +234,15 @@ router.post('/', auth, validate(createWorkOrderSchema), audit('create', 'work_or
     });
     if (!names.length) return next(new AppError(400, 'Payload vacío', 'ORDER_CREATE_EMPTY'));
     const sql = `INSERT INTO work_orders(${names.join(',')}) VALUES(${placeholders.join(',')}) RETURNING *`;
-    const { rows } = await activePool(req).query(sql, values);
+    const { rows } = req.body.quote_id
+      ? await require('../services/quoteOrders').createQuotedOrder(activePool(req), req.body, sql, values, names)
+      : await require('../services/patientRecords').createOrderForActivePatient(activePool(req), patient_id, sql, values);
     const created = rows[0];
     res.locals.createdId = created.id;
     res.status(201).json(created);
   } catch (e) {
     invalidateWorkOrderColumns();
+    if (e instanceof AppError) return next(e);
     console.error('[ORDER_CREATE_FAIL]', e);
     return next(new AppError(500, 'Error creando orden', 'ORDER_CREATE_FAIL'));
   }
@@ -387,7 +258,7 @@ router.get('/:id', auth, async (req, res, next) => {
 
 // Para actualizar resultados exigimos 'enter_results'; para solo cambiar status se requiere 'update_status'.
 router.put('/:id', auth, (req, res, next) => {
-  const wantsResultsChange = Object.prototype.hasOwnProperty.call(req.body || {}, 'results');
+  const wantsResultsChange = ['results', 'results_finalized'].some(key => Object.prototype.hasOwnProperty.call(req.body || {}, key));
   const permMw = require('../middleware/permissions').requirePermission('orders', wantsResultsChange ? 'enter_results' : 'update_status');
   return permMw(req, res, next);
 }, validate(updateWorkOrderSchema), audit('update', 'work_order', req => req.params.id, (req) => ({ body: req.body })), async (req, res, next) => {
@@ -395,7 +266,7 @@ router.put('/:id', auth, (req, res, next) => {
     const cols = await ensureWorkOrderColumns(req);
     if (retry) console.warn('[WORK_ORDER_UPDATE_RETRY] refreshed columns:', Array.from(cols));
     assertSchemaColumns(cols, req.body);
-    const fields = ['folio', 'patient_id', 'referring_entity_id', 'referring_doctor_id', 'institution_reference', 'order_date', 'status', 'selected_items', 'subtotal', 'descuento', 'anticipo', 'total_price', 'notas', 'results', 'validation_notes', 'results_finalized', 'receipt_generated', 'report_extra_description', 'report_extra_diagnosis', 'report_extra_notes'];
+    const fields = ['quote_id', 'folio', 'patient_id', 'referring_entity_id', 'referring_doctor_id', 'institution_reference', 'order_date', 'status', 'selected_items', 'subtotal', 'descuento', 'anticipo', 'total_price', 'notas', 'results', 'validation_notes', 'results_finalized', 'receipt_generated', 'report_extra_description', 'report_extra_diagnosis', 'report_extra_notes'];
     const updates = [];
     const values = [];
     const jsonbFields = new Set(['selected_items', 'results']);
@@ -419,7 +290,7 @@ router.put('/:id', auth, (req, res, next) => {
     }
     if (!updates.length) return next(new AppError(400, 'Nada para actualizar', 'NO_UPDATE_FIELDS'));
     values.push(req.params.id);
-    const { rows } = await activePool(req).query(`UPDATE work_orders SET ${updates.join(', ')} WHERE id=$${values.length} RETURNING *`, values);
+    const { rows } = await require('../services/quoteOrders').updateOrder(activePool(req), req.params.id, req.body, `UPDATE work_orders SET ${updates.join(', ')} WHERE id=$${values.length} RETURNING *`, values);
     if (!rows[0]) return next(new AppError(404, 'Orden no encontrada', 'ORDER_NOT_FOUND'));
     return rows[0];
   };
@@ -427,6 +298,7 @@ router.put('/:id', auth, (req, res, next) => {
     const updated = await attempt(false);
     if (updated) return res.json(updated);
   } catch (e) {
+    if (e.code === 'P0027') return next(new AppError(409, 'Reabre la orden antes de modificar el reporte validado.', 'REPORT_REOPEN_REQUIRED'));
     if (e.code === '42703') {
       console.warn('[WORK_ORDER_UPDATE_RETRY_COLUMN]', e.column || e.message);
       invalidateWorkOrderColumns();

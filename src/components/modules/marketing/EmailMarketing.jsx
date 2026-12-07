@@ -1,9 +1,12 @@
+import { SectionHero } from '@/components/ui/section-hero';
+import { Link } from 'react-router-dom';
+import '@/styles/marketing.css';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion } from 'framer-motion';
-import { Mail, ListChecks, FileText as FileTextIcon, Send, BarChart2, Users, Loader2 } from 'lucide-react';
+import { ListChecks, FileText as FileTextIcon, Send, Users, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { logAuditEvent } from '@/lib/auditUtils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -114,7 +117,7 @@ const EmailMarketing = () => {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const generateId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+  const _generateId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
 
   const handleSaveCampaign = async (campaignData, finalSendDateTime) => {
     const payload = {
@@ -253,17 +256,10 @@ const EmailMarketing = () => {
   const anyLoading = Object.values(isLoading).some(Boolean);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="space-y-6">
+    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="lab-experience lab-tone-teal lab-page lab-marketing space-y-6">
+      <Button variant="ghost" asChild><Link to="/marketing">← Marketing y crecimiento</Link></Button>
       <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-theme-celestial/20 via-theme-powder/20 to-theme-periwinkle/20 dark:from-theme-celestial/30 dark:via-theme-powder/30 dark:to-theme-periwinkle/30 p-6">
-          <div className="flex items-center">
-            <Mail className="h-10 w-10 mr-4 text-theme-celestial dark:text-theme-celestial-light" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-theme-midnight dark:text-theme-powder">Email Marketing</CardTitle>
-              <CardDescription className="text-theme-davy dark:text-theme-powder/80">Crea, gestiona y envía campañas de correo electrónico.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <SectionHero eyebrow="CRECIMIENTO DEL LABORATORIO" title="Email y audiencias"><p className="lab-hero-description">Prepara plantillas, segmenta listas y organiza campañas. Guardar una campaña no envía correos.</p></SectionHero>
         <CardContent className="p-6">
           <Tabs value={activeTab} onValueChange={(newTab) => { setActiveTab(newTab); setSearchTerm(''); }} className="w-full">
             <TabsList className="grid w-full grid-cols-4 mb-6">
@@ -347,7 +343,7 @@ const EmailMarketing = () => {
       />
       
       <Dialog open={isListFormOpen} onOpenChange={(isOpen) => { setIsListFormOpen(isOpen); if (!isOpen) setCurrentList(initialListForm); }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-md">
           <DialogHeader><DialogTitle>{listFormMode === 'new' ? 'Nueva Lista de Suscriptores' : 'Editar Lista'}</DialogTitle></DialogHeader>
           <div className="grid gap-4 py-4">
             <div><Label htmlFor="listName">Nombre Lista</Label><Input id="listName" value={currentList.name} onChange={(e) => setCurrentList({...currentList, name: e.target.value})} /></div>
@@ -362,10 +358,10 @@ const EmailMarketing = () => {
       </Dialog>
       
       <Dialog open={isDetailsModalOpen} onOpenChange={setIsDetailsModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Detalles de Campaña: {selectedCampaignDetails?.name}</DialogTitle>
-            <DialogDescription>Información y métricas (simuladas) de la campaña de email.</DialogDescription>
+            <DialogDescription>Contenido y planificación de la campaña de email.</DialogDescription>
           </DialogHeader>
           {selectedCampaignDetails && (
             <ScrollArea className="max-h-[60vh] pr-3">
@@ -375,16 +371,7 @@ const EmailMarketing = () => {
                 <p><strong>Plantilla:</strong> {templates.find(t => t.id === selectedCampaignDetails.templateId)?.name || 'N/A'}</p>
                 <p><strong>Fecha Envío:</strong> {selectedCampaignDetails.sendDateTime ? format(selectedCampaignDetails.sendDateTime, 'dd/MM/yyyy HH:mm') : 'N/A'}</p>
                 <p><strong>Estado:</strong> {selectedCampaignDetails.status}</p>
-                <Card className="mt-4 bg-slate-50 dark:bg-theme-davy-dark/30">
-                  <CardHeader><CardTitle className="text-md flex items-center"><BarChart2 className="h-5 w-5 mr-2"/>Métricas (Simuladas)</CardTitle></CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-2 text-sm">
-                    <p><strong>Enviados:</strong> {selectedCampaignDetails.metrics.sent.toLocaleString()}</p>
-                    <p><strong>Abiertos:</strong> {selectedCampaignDetails.metrics.opened.toLocaleString()}</p>
-                    <p><strong>Clics:</strong> {selectedCampaignDetails.metrics.clicked.toLocaleString()}</p>
-                    <p><strong>Tasa Apertura:</strong> {selectedCampaignDetails.metrics.openRate}</p>
-                    <p><strong>Tasa Clics:</strong> {selectedCampaignDetails.metrics.clickRate}</p>
-                  </CardContent>
-                </Card>
+                <div className="lab-panel p-4 text-sm text-muted-foreground">Las métricas de esta plataforma todavía no están conectadas. Consulta las oportunidades registradas por campaña en Resultados de marketing.</div>
               </div>
             </ScrollArea>
           )}
@@ -402,7 +389,7 @@ const EmailMarketing = () => {
 
       {/* Delete Template Confirmation Dialog */}
       <Dialog open={!!pendingDeleteTemplate} onOpenChange={(open)=> { if(!open){ setPendingDeleteTemplate(null); setTemplateUsageCount(null); setConfirmNameInput(''); } }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="lab-experience lab-tone-teal lab-marketing sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Eliminar Plantilla</DialogTitle>
             <DialogDescription>

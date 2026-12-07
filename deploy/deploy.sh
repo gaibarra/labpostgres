@@ -15,6 +15,8 @@ set -euo pipefail
 #   SETUP=1                  Instala/verifica service systemd y nginx antes del build
 #   FORCE=1                  Fuerza copia aunque existan archivos destino
 #   SKIP_BUILD=1             En modo setup: omitir build
+#   RUN_MIGRATIONS=1         Ejecuta migraciones de tenants activos
+#   RESTART_API=1            Reinicia backend API tras build/migraciones
 #   CERTBOT_EMAIL=correo     Requerido si emite certificados
 #   DOMAIN=labg40.com        Dominio principal
 #   BRANCH=main              Rama a desplegar
@@ -33,6 +35,8 @@ Variables:
   SETUP=1                  Ejecuta instalación/verificación de systemd + nginx
   FORCE=1                  Fuerza sobreescritura de archivos destino
   SKIP_BUILD=1             (con SETUP) omite build
+  RUN_MIGRATIONS=1         Ejecuta migraciones tenant (default 1)
+  RESTART_API=1            Reinicia API backend (default 1)
   CERTBOT_EMAIL=mail       Email para Let's Encrypt
   DOMAIN=labg40.com        Dominio principal
   BRANCH=main              Rama si no se pasa como arg
@@ -57,6 +61,8 @@ MODE_SETUP=${SETUP:-0}
 DOMAIN=${DOMAIN:-labg40.com}
 HEALTH_URL=${HEALTH_URL:-http://127.0.0.1:4100/api/health}
 TIMEOUT_HEALTH=${TIMEOUT_HEALTH:-15}
+RUN_MIGRATIONS=${RUN_MIGRATIONS:-1}
+RESTART_API=${RESTART_API:-1}
 
 log "Iniciando despliegue LabG40 (frontend-only, sin git, branch=$BRANCH)"
 if [ "$MODE_SETUP" = "1" ]; then
@@ -170,8 +176,45 @@ else
   log "Advertencia: no existe ${FRONTEND_DIST} tras el build"
 fi
 
-log "(omitido) Reinicio backend (ya operativo)"
-ok_health="NA"
+ok_health="PENDING"
+
+if [ "${RUN_MIGRATIONS}" = "1" ]; then
+  log "Ejecutando migraciones tenant activas"
+  set +u
+  set -a
+  source "$APP_DIR/.env"
+  set +a
+  set -u
+  if npm --prefix server run migrate:tenants; then
+    log "Migraciones tenant completadas"
+  else
+    fail "Fallaron migraciones tenant"
+  fi
+else
+  log "Migraciones tenant desactivadas (RUN_MIGRATIONS=${RUN_MIGRATIONS})"
+fi
+
+if [ "${RESTART_API}" = "1" ]; then
+  log "Reiniciando backend API (systemd)"
+  sudo systemctl restart labg40-api
+else
+  log "Reinicio backend desactivado (RESTART_API=${RESTART_API})"
+fi
+
+log "Health check API: ${HEALTH_URL} (timeout ${TIMEOUT_HEALTH}s)"
+deadline=$((SECONDS + TIMEOUT_HEALTH))
+while [ $SECONDS -lt $deadline ]; do
+  if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
+    ok_health="OK"
+    break
+  fi
+  sleep 1
+done
+if [ "${ok_health}" != "OK" ]; then
+  log "Health check no respondió OK en tiempo esperado"
+  sudo systemctl --no-pager --full status labg40-api | head -n 40 || true
+  fail "Backend API no saludable tras despliegue"
+fi
 
 log "Verificando configuración Nginx"
 sudo nginx -t
@@ -200,7 +243,8 @@ fi
 
 log "Resumen final:" 
 log "  Branch:        $BRANCH"
-log "  Migraciones:   (omitidas)" 
+log "  Migraciones:   ${RUN_MIGRATIONS}" 
+log "  Reinicio API:  ${RESTART_API}" 
 log "  Certbot:       ${ENABLE_CERTBOT:-0}" 
 log "  Health URL:    $HEALTH_URL (estado: ${ok_health})"
 log "  Dominio:       $DOMAIN"

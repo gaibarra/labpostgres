@@ -7,7 +7,7 @@ import React from 'react';
     const ReceiptConfirmationDialog = ({ isOpen, onOpenChange, selectedOrder, onConfirm, isLoading }) => {
       return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="sm:max-w-lg bg-slate-50 dark:bg-slate-900">
+          <DialogContent className="lab-experience lab-tone-teal lab-finance lab-finance-dialog sm:max-w-lg bg-slate-50 dark:bg-slate-900">
             <DialogHeader>
               <DialogTitle className="text-sky-700 dark:text-sky-400 text-xl">Confirmar Generación de Recibo</DialogTitle>
               <DialogDescription>

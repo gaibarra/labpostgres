@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
-import { motion } from 'framer-motion';
+import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { useStudies, initialStudyFormState } from './studies/hooks/useStudies';
 import StudiesHeader from './studies/StudiesHeader';
@@ -8,7 +8,6 @@ import StudiesTable from './studies/StudiesTable';
 import StudiesCardView from './studies/StudiesCardView';
 import StudiesModalsHost from './studies/StudiesModalsHost';
 import StudyHelpDialog from './studies/StudyHelpDialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppData } from '@/contexts/AppDataContext';
@@ -19,7 +18,7 @@ class StudiesErrorBoundary extends React.Component {
   componentDidCatch(error, info){ console.error('[StudiesErrorBoundary] error', error, info); }
   render(){
     if (this.state.hasError){
-      return <div className="p-6 space-y-4"><h2 className="text-xl font-semibold text-red-600">Se produjo un error en Estudios</h2><p className="text-sm text-muted-foreground break-all">{this.state.error?.message}</p><button className="px-3 py-1 rounded bg-sky-600 text-white text-sm" onClick={()=> this.setState({ hasError:false, error:null })}>Reintentar</button></div>;
+      return <div role="alert" className="lab-experience lab-panel border p-6 space-y-4"><h2 className="text-xl font-semibold text-destructive">Se produjo un error en Estudios</h2><p className="text-sm text-muted-foreground break-all">{this.state.error?.message}</p><Button onClick={()=> this.setState({ hasError:false, error:null })}>Reintentar</Button></div>;
     }
     return this.props.children;
   }
@@ -154,9 +153,8 @@ const StudiesInner = () => {
   const displayedStudies = studies;
 
   return (
-    <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.5 }} className="flex flex-col h-full">
+    <div className="lab-experience lab-page lab-studies min-w-0 space-y-6">
       <StudyHelpDialog open={isHelpDialogOpen} onOpenChange={setIsHelpDialogOpen} />
-      <Card className="shadow-xl glass-card flex flex-col flex-grow mb-4">
         <StudiesHeader
           searchTerm={searchTerm}
           setSearchTerm={setSearchTerm}
@@ -170,11 +168,12 @@ const StudiesInner = () => {
           totalStudiesPages={totalStudiesPages}
           onPageSizeChange={setPageSize}
         />
-        <CardContent className="flex-grow p-2 md:p-6 pt-0">
+      <Card className="lab-panel overflow-hidden">
+        <CardContent className="p-0">
           {loadingStudies ? (
-            <div className="flex justify-center items-center h-full flex-grow"><Loader2 className="h-8 w-8 animate-spin text-sky-600" /></div>
+            <div role="status" className="flex min-h-64 flex-col justify-center items-center gap-3 text-muted-foreground"><Loader2 aria-hidden="true" className="h-8 w-8 animate-spin text-primary" /><span>Cargando estudios…</span></div>
           ) : (
-            <ScrollArea className="h-[calc(100vh-220px)]">
+            <div>
               {isMobile ? (
                 <StudiesCardView
                   studies={displayedStudies}
@@ -194,11 +193,11 @@ const StudiesInner = () => {
                   />
                 </div>
               )}
-            </ScrollArea>
+            </div>
           )}
         </CardContent>
         {!loadingStudies && studiesCount > 0 && (
-          <CardFooter className="text-sm text-muted-foreground p-6 pt-0">Mostrando {studies.length} de {studiesCount} estudios.</CardFooter>
+          <CardFooter className="border-t bg-muted/30 px-5 py-4 text-xs text-muted-foreground">Mostrando {studies.length} de {studiesCount} estudios.</CardFooter>
         )}
       </Card>
 
@@ -252,7 +251,7 @@ const StudiesInner = () => {
         duplicateKeyError={duplicateKeyError}
         setDuplicateKeyError={setDuplicateKeyError}
       />
-    </motion.div>
+    </div>
   );
 };
 

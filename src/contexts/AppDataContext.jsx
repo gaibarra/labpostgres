@@ -1,3 +1,4 @@
+import { loadReferrers } from '@/lib/loadReferrers';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { apiClient } from '@/lib/apiClient';
 import { useToast } from '@/components/ui/use-toast';
@@ -57,12 +58,12 @@ export const AppDataProvider = ({ children }) => {
     try {
       await loadPatients();
       const [referrersData, studiesData, packagesData, rolesData] = await Promise.all([
-        apiClient.get('/referrers'),
+        loadReferrers(),
         // Usar versión detallada para incluir parámetros y rangos de referencia
         // IMPORTANTE: pedir página grande para cargar TODO el catálogo (evita quedarnos sólo con los primeros 25)
         apiClient.get('/analysis/detailed?pageSize=5000'),
         apiClient.get('/packages'),
-        apiClient.get('/roles')
+        apiClient.get('/roles').catch(error => { if (error.status === 403) return []; throw error; })
       ]);
       setReferrers(referrersData?.data || referrersData);
       setStudies(studiesData?.data || studiesData);

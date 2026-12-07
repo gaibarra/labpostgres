@@ -38,9 +38,9 @@ async function auditOpenAI(req, action, details){
 }
 
 function rowToFrontend(row){
-  const out = { id: row.id, created_at: row.created_at, updated_at: row.updated_at };
+  const out = { id: row.id, created_at: row.created_at, updated_at: row.updated_at, revision:row.revision };
   for (const [dbKey, feKey] of Object.entries(dbToFrontend)) {
-    out[feKey] = row[dbKey] || {};
+    out[feKey] = feKey==='integrations'?require('../services/configurationSections').safeIntegrations(row[dbKey]||{}):row[dbKey]||{};
   }
   // En modo test ocultamos la marca interna si existe
   if (process.env.TEST_MODE === '1' && out.labInfo && typeof out.labInfo === 'object') {
@@ -49,7 +49,7 @@ function rowToFrontend(row){
   }
   // Adjuntar metadata cruda sólo para uso interno; se filtrará en capa GET según rol
   if (row.integrations_meta) {
-    out._integrationsMeta = row.integrations_meta;
+    out._integrationsMeta = Object.fromEntries(Object.entries(row.integrations_meta).map(([key,value])=>[key,{updatedAt:value.updatedAt,removedAt:value.removedAt,last4:value.last4}]));
   }
   return out;
 }
@@ -113,6 +113,10 @@ function buildSafeIntegrations(integrations, admin){
   return safe;
 }
 
+// Administration edits one section with a revision check; existing consumers retain /config.
+router.get('/administration',requireAuth,requirePermission('settings','update'),async(req,res,next)=>{try{const row=await getOrCreateConfigRow(req);res.json(require('../services/configurationSections').publicConfig(row));}catch(e){next(e);}});
+router.put('/section/:section',requireAuth,requirePermission('settings','update'),configLimiter,require('../services/adminHttp').wrap(async(req,res)=>{res.json(await require('../services/configurationSections').saveSection(activePool(req),req));}));
+
 // GET current configuration (auto-create empty row if none) con masking de secretos para no-admin
 router.get('/', requireAuth, async (req,res,next)=>{
   try {
@@ -120,7 +124,7 @@ router.get('/', requireAuth, async (req,res,next)=>{
     if (process.env.DEBUG_CONFIG) console.log('[CONFIG GET] returning row', row.id);
     const base = rowToFrontend(row);
     const admin = isAdmin(req);
-    base.integrations = buildSafeIntegrations(base.integrations || {}, admin);
+    base.integrations = require('../services/configurationSections').safeIntegrations(base.integrations || {});
     if (admin && base._integrationsMeta) {
       base.integrations._meta = base._integrationsMeta; // embed
     }
@@ -504,7 +508,7 @@ router.get('/integrations', requireAuth, async (req,res,next)=>{
     } else {
       delete integrations.openAIKey;
     }
-    return res.json({ integrations, integrationsMeta: row.integrations_meta || {} });
+    return res.json({ integrations:require('../services/configurationSections').safeIntegrations(integrations), integrationsMeta: Object.fromEntries(Object.entries(row.integrations_meta||{}).map(([k,v])=>[k,{updatedAt:v.updatedAt,removedAt:v.removedAt,last4:v.last4}])) });
   } catch(err){
     next(err);
   }

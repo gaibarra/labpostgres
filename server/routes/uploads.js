@@ -45,17 +45,17 @@ if (multer) {
         tenantPart = (req.auth && req.auth.tenant_id) ? String(req.auth.tenant_id) : tenantPart;
       } catch (_) { /* ignore */ }
       const safeTenant = String(tenantPart).replace(/[^a-zA-Z0-9_-]/g,'_');
-      const base = `lab_logo_${safeTenant}` + ext.toLowerCase();
+      const base = `lab_logo_${safeTenant}_${require('node:crypto').randomUUID()}` + ext.toLowerCase();
       cb(null, base);
     }
   });
   const upload = multer({
     storage,
-    limits: { fileSize: 2 * 1024 * 1024 } // 2MB
+    limits: { fileSize: 2 * 1024 * 1024, files: 1 } // 2MB
   });
 
   // Requiere autenticación (para identificar tenant si aplica)
-  router.post('/logo', auth, upload.any(), (req, res) => {
+  router.post('/logo', auth, require('../middleware/permissions').requirePermission('settings','update'), upload.any(), async (req, res) => {
     const file = Array.isArray(req.files) && req.files.length ? req.files[0] : null;
     if (!file) return res.status(400).json({ error: 'Archivo no recibido', code: 'NO_FILE' });
     // Validar mimetype permitido
@@ -76,10 +76,17 @@ if (multer) {
     let tenantPart = 'default';
   try { tenantPart = (req.auth && (req.auth.tenant_id || req.auth.tenantId)) ? String(req.auth.tenant_id || req.auth.tenantId) : tenantPart; } catch (_) {}
     const safeTenant = String(tenantPart).replace(/[^a-zA-Z0-9_-]/g,'_');
-    const finalName = `lab_logo_${safeTenant}${ext}`;
+    const finalName = `lab_logo_${safeTenant}_${require('node:crypto').randomUUID()}${ext}`;
     const finalPath = path.join(destDir, finalName);
     try { fs.renameSync(file.path, finalPath); } catch (e) {
       return res.status(500).json({ error: 'No se pudo guardar el archivo', code: 'SAVE_FAILED' });
+    }
+    if (process.env.PLATFORM_ENABLED === '1' && req.tenantPool) {
+      try { await req.tenantPool.query('INSERT INTO platform_files(name,size_bytes) VALUES($1,$2)', [finalName,file.size]); }
+      catch (error) {
+        try { fs.unlinkSync(finalPath); } catch (_) {}
+        return res.status(error.code==='P0028'?409:503).json({error:error.code==='P0028'?'El laboratorio alcanzó su límite de almacenamiento.':'No se pudo registrar el archivo.',code:error.code==='P0028'?'STORAGE_LIMIT':'UPLOAD_REGISTER_FAILED'});
+      }
     }
     const publicUrl = `/uploads/${finalName}`;
     return res.json({ url: publicUrl });

@@ -18,7 +18,7 @@ const ParameterConfirmationDialog = ({ isOpen, onOpenChange, onConfirm, isSubmit
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="lab-experience lab-study-dialog lab-panel">
         <AlertDialogHeader>
           <AlertDialogTitle>Confirmar Cambios</AlertDialogTitle>
           <AlertDialogDescription>

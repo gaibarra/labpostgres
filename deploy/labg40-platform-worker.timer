@@ -1,0 +1,11 @@
+[Unit]
+Description=Run LabG40 platform queue each minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+Persistent=true
+Unit=labg40-platform-worker.service
+
+[Install]
+WantedBy=timers.target

@@ -142,13 +142,13 @@ async function request(path, { method = 'GET', body, headers = {}, auth = true, 
   let data;
   try { data = await res.json(); } catch { data = null; }
   if (!res.ok) {
-    const error = new Error(data?.message || `Error ${res.status}`);
+    const error = new Error(data?.message || data?.error || `Error ${res.status}`);
     error.status = res.status;
     error.code = data?.code;
     error.details = data;
     // Si el token es inválido o expiró, lo limpiamos para evitar loops de 401
-    if (res.status === 401 && (data?.code === 'TOKEN_INVALID' || data?.code === 'TOKEN_EXPIRED')) {
-      try { clearToken(); } catch { /* ignore */ }
+    if (res.status === 401 && ['TOKEN_INVALID','TOKEN_EXPIRED','TOKEN_VERSION_MISMATCH','ACCOUNT_INACTIVE','TOKEN_REVOKED'].includes(data?.code)) {
+      try { clearToken(); window.dispatchEvent(new Event('labg40:session-ended')); } catch { /* ignore */ }
     }
     if (import.meta.env.DEV) {
       console.debug('[apiClient] <-', method, url, res.status, '(error)', 'durMs=', (performance.now()-startedAt).toFixed(0));
@@ -173,16 +173,16 @@ export const apiClient = {
       if (data?.token) setToken(data.token);
       return data;
     },
-    async login({ email, password }) {
-      const data = await apiClient.post('/auth/login', { email, password }, { auth: false });
+    async login({ email, password, tenant }) {
+      const data = await apiClient.post('/auth/login', { email, password, ...(tenant ? { tenant } : {}) }, { auth: false });
       if (data?.token) setToken(data.token);
       return data;
     },
     async forgotPassword({ email }) {
-      return await apiClient.post('/auth/forgot-password', { email }, { auth: false });
+      return await apiClient.post('/auth/forgot-password', { email, tenant: new URLSearchParams(window.location.search).get('tenant') || undefined }, { auth: false });
     },
     async resetPassword({ token, password }) {
-      return await apiClient.post('/auth/reset-password', { token, password }, { auth: false });
+      return await apiClient.post('/auth/reset-password', { token, password, tenant: new URLSearchParams(window.location.search).get('tenant') || undefined }, { auth: false });
     },
     async changePassword({ currentPassword, newPassword }) {
       return await apiClient.patch('/auth/password', { currentPassword, newPassword });
@@ -196,7 +196,7 @@ export const apiClient = {
           e.status === 401 ||
           (e.status === 404 && (e.code === 'USER_NOT_FOUND' || e.details?.error === 'Usuario no encontrado'))
         ) {
-          try { clearToken(); } catch { /* ignore */ }
+          try { clearToken(); window.dispatchEvent(new Event('labg40:session-ended')); } catch { /* ignore */ }
         }
         throw e;
       }

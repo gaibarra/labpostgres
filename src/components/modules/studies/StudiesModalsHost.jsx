@@ -6,7 +6,6 @@ import { createPortal } from 'react-dom';
 // import { flushSync } from 'react-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 // (Removidos imports de Card* no utilizados)
-import { ScrollArea } from '@/components/ui/scroll-area';
 import StudyForm from './StudyForm';
 import DeleteStudyDialog from './DeleteStudyDialog';
 import AIAssistDialog from './AIAssistDialog';
@@ -347,7 +346,7 @@ export function StudiesModalsHost({
       <Dialog open={isFormOpen} onOpenChange={(isOpen)=> safeSetFormOpen(isOpen)}>
         <DialogContent
           forceMount
-          className={"sm:max-w-3xl bg-slate-50 dark:bg-slate-900 max-h-[90vh]"}
+          className="lab-experience lab-study-dialog lab-panel sm:max-w-5xl flex flex-col"
           // Evitar aria-hidden forzado mientras contiene foco: usar inert en hermanos cuando Radix añada aria-hidden
           ref={(el)=>{
             if (!el) return;
@@ -356,14 +355,14 @@ export function StudiesModalsHost({
           }}
         >
           <DialogHeader>
-            <DialogTitle className="text-sky-700 dark:text-sky-400">
+            <DialogTitle className="text-primary">
               {currentStudy?.id ? 'Editar Estudio' : 'Registrar Nuevo Estudio'}
             </DialogTitle>
             <DialogDescription>
               Completa los detalles del estudio a continuación.
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="h-[75vh] p-4">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pr-1">
             <StudyForm
               ref={studyFormRef}
               initialStudy={currentStudy}
@@ -382,7 +381,7 @@ export function StudiesModalsHost({
               onPersistParameterOrder={persistParameterOrder}
               invalidHighlight={invalidHighlight}
             />
-          </ScrollArea>
+          </div>
         </DialogContent>
       </Dialog>
 

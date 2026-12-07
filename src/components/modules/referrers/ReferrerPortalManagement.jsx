@@ -1,0 +1,49 @@
+import React, { useEffect, useState } from 'react';
+import { apiClient } from '@/lib/apiClient';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+
+const base='/referrer-portal-admin';
+export default function ReferrerPortalManagement() {
+ const [accounts,setAccounts]=useState(null),[enabled,setEnabled]=useState(null),[review,setReview]=useState([]);
+ const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
+ const [form,setForm]=useState(null),[options,setOptions]=useState([]),[entitySearch,setEntitySearch]=useState('');
+ const [error,setError]=useState(''),[formError,setFormError]=useState(''),[busy,setBusy]=useState(false),[link,setLink]=useState(null),[notice,setNotice]=useState('');
+ useEffect(()=>{const t=setTimeout(()=>{setQuery(search.trim());setPage(1);},300);return()=>clearTimeout(t);},[search]);
+ useEffect(()=>{
+  let alive=true;setAccounts(null);setError('');
+  Promise.all([apiClient.get(`${base}/accounts?${new URLSearchParams({search:query,page:String(page)})}`),apiClient.get(`${base}/settings`),apiClient.get(`${base}/review`)]).then(([a,s,r])=>{if(alive){setAccounts(a);setEnabled(s.enabled);setReview(r);}}).catch(e=>{if(alive)setError(e.message);});return()=>{alive=false;};
+ },[query,page,refresh]);
+ useEffect(()=>{
+  if(!form)return;let alive=true;const t=setTimeout(()=>apiClient.get(`${base}/referrers?search=${encodeURIComponent(entitySearch)}`).then(r=>{if(alive)setOptions(r);}).catch(e=>{if(alive)setFormError(e.message);}),250);return()=>{alive=false;clearTimeout(t);};
+ },[!!form,entitySearch]);
+ const run=async action=>{setBusy(true);setError('');setNotice('');try{await action();setRefresh(v=>v+1);}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const edit=a=>{setEntitySearch('');setOptions([]);setFormError('');setForm(a?{...a,referrerIds:a.referrers.map(r=>r.id)}:{name:'',email:'',active:true,referrerIds:[],referrers:[]});};
+ const save=async event=>{
+  event.preventDefault();setBusy(true);setFormError('');
+  try{const body={name:form.name,email:form.email,active:form.active,referrerIds:form.referrerIds};if(form.id)await apiClient.put(`${base}/accounts/${form.id}`,body);else await apiClient.post(`${base}/accounts`,body);setForm(null);setRefresh(v=>v+1);setNotice('Cuenta guardada. Emite un enlace de activación para las cuentas nuevas.');}catch(e){setFormError(e.message);}finally{setBusy(false);}
+ };
+ const issue=a=>run(async()=>{const result=await apiClient.post(`${base}/accounts/${a.id}/activation`,{});setLink({name:a.name,url:new URL(result.path,window.location.origin).href});});
+ return <section className="lab-panel space-y-5 p-4 sm:p-6" aria-label="Acceso a resultados">
+  <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-xl font-semibold">Acceso a resultados</h2><p className="text-sm text-muted-foreground">Cuentas personales para médicos e instituciones. Cada usuario consulta únicamente sus órdenes autorizadas.</p></div><Button onClick={()=>edit(null)}>Nueva cuenta</Button></div>
+  {error&&<div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error} <Button variant="outline" onClick={()=>setRefresh(v=>v+1)}>Reintentar</Button></div>}
+  {notice&&<p role="status">{notice}</p>}
+  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/40 p-4"><div><h3 className="font-semibold">Portal del laboratorio: {enabled===null?'consultando…':enabled?'activo':'desactivado'}</h3><p className="text-sm text-muted-foreground">Al desactivarlo se cierran todas las sesiones externas.</p></div><Button variant="outline" disabled={enabled===null||busy} onClick={()=>run(async()=>{await apiClient.put(`${base}/settings`,{enabled:!enabled});})}>{enabled?'Desactivar portal':'Activar portal'}</Button></div>
+  <div><Label htmlFor="portal-account-search">Buscar cuenta por nombre o correo</Label><Input id="portal-account-search" value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></div>
+  {!accounts?<p role="status">{error?'No se cargaron las cuentas.':'Cargando cuentas…'}</p>:!accounts.data.length?<p className="py-6 text-center text-muted-foreground">No hay cuentas que coincidan. Crea una cuenta para otorgar acceso.</p>:<ul className="divide-y">{accounts.data.map(a=><li key={a.id} className="space-y-3 py-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{a.name} <span className="lab-status">{!a.active?'Desactivada':a.activated?'Activa':'Pendiente de activación'}</span></h3><p className="break-all text-sm">{a.email}</p><p className="text-sm text-muted-foreground">Último ingreso: {a.last_login?new Date(a.last_login).toLocaleString('es-MX'):'Sin ingresos'}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={busy} onClick={()=>edit(a)}>Editar accesos</Button><Button variant="outline" size="sm" disabled={busy||!a.active} onClick={()=>issue(a)}>{a.activated?'Restablecer contraseña':'Crear enlace de activación'}</Button><Button variant="outline" size="sm" disabled={busy} onClick={()=>run(()=>apiClient.put(`${base}/accounts/${a.id}`,{name:a.name,email:a.email,active:!a.active,referrerIds:a.referrers.map(r=>r.id)}))}>{a.active?'Revocar acceso':'Reactivar cuenta'}</Button></div></div><p className="text-sm"><strong>Autorizada para: </strong>{a.referrers.map(r=>`${r.name} (${r.entity_type})`).join(' · ')}</p></li>)}</ul>}
+  <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"><span className="text-sm">{accounts?.total||0} cuentas</span><div className="flex gap-2"><Button variant="outline" disabled={page===1||!accounts} onClick={()=>setPage(p=>p-1)}>Anterior</Button><span className="p-2">{page}</span><Button variant="outline" disabled={!accounts||page*25>=accounts.total} onClick={()=>setPage(p=>p+1)}>Siguiente</Button></div></div>
+  {!!review.length&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"><h3 className="font-semibold">Reportes que requieren revisión antes de publicarse</h3><p className="text-sm">Se muestran hasta 100 órdenes. Permanecen sin publicar hasta que el laboratorio revise su información histórica.</p><ul className="mt-2 max-h-52 overflow-auto space-y-2 text-sm">{review.map(r=><li key={r.id}><strong>{r.folio}</strong>: {r.review_reason}</li>)}</ul></div>}
+  <Dialog open={!!form} onOpenChange={open=>{if(!open&&!busy)setForm(null);}}><DialogContent className="lab-experience max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{form?.id?'Editar accesos':'Nueva cuenta de referente'}</DialogTitle><DialogDescription>Una cuenta por persona. Los cambios revocan las sesiones abiertas; cambiar el correo requiere una nueva activación.</DialogDescription></DialogHeader>{form&&<form onSubmit={save} className="space-y-4">
+   {formError&&<p role="alert" className="text-red-700">{formError}</p>}
+   <div><Label htmlFor="account-name">Nombre de la persona</Label><Input id="account-name" required minLength={2} maxLength={120} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></div>
+   <div><Label htmlFor="account-email">Correo de acceso</Label><Input id="account-email" type="email" required maxLength={254} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></div>
+   <fieldset className="space-y-3"><legend className="font-semibold">Referentes autorizados</legend><Label htmlFor="entity-search">Buscar médico o institución</Label><Input id="entity-search" value={entitySearch} onChange={e=>setEntitySearch(e.target.value)} maxLength={120}/>
+   <div className="flex flex-wrap gap-2">{form.referrers.filter(r=>form.referrerIds.includes(r.id)).map(r=><Button type="button" size="sm" variant="outline" key={r.id} onClick={()=>setForm({...form,referrerIds:form.referrerIds.filter(id=>id!==r.id)})}>{r.name} ×</Button>)}</div>
+   <div className="max-h-48 overflow-auto rounded-lg border p-3 space-y-3">{options.map(r=><label key={r.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.referrerIds.includes(r.id)} onChange={e=>setForm({...form,referrerIds:e.target.checked?[...form.referrerIds,r.id]:form.referrerIds.filter(id=>id!==r.id),referrers:form.referrers.some(x=>x.id===r.id)?form.referrers:[...form.referrers,r]})}/><span>{r.name} · {r.entity_type}</span></label>)}{!options.length&&<p className="text-sm">Sin coincidencias.</p>}</div></fieldset>
+   <div className="flex justify-end gap-2"><Button type="button" variant="outline" disabled={busy} onClick={()=>setForm(null)}>Cancelar</Button><Button disabled={busy||!form.referrerIds.length}>Guardar cuenta</Button></div>
+  </form>}</DialogContent></Dialog>
+  <Dialog open={!!link} onOpenChange={open=>{if(!open)setLink(null);}}><DialogContent className="lab-experience"><DialogHeader><DialogTitle>Enlace personal para {link?.name}</DialogTitle><DialogDescription>Entrégalo únicamente a esta persona. Vence en 24 horas y funciona una sola vez. Las sesiones anteriores quedaron cerradas.</DialogDescription></DialogHeader><Label htmlFor="activation-link">Enlace de activación o recuperación</Label><Input id="activation-link" readOnly value={link?.url||''} onFocus={e=>e.target.select()}/><Button onClick={async()=>{try{await navigator.clipboard.writeText(link.url);setNotice('Enlace copiado.');}catch{setNotice('Selecciona el enlace y cópialo manualmente.');}}}>Copiar enlace</Button></DialogContent></Dialog>
+ </section>;
+}

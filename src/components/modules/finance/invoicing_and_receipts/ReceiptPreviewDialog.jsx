@@ -19,7 +19,7 @@ import React from 'react';
 
       return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-          <DialogContent className="max-w-4xl h-[90vh] flex flex-col bg-slate-50 dark:bg-slate-900">
+          <DialogContent className="lab-experience lab-tone-teal lab-finance lab-finance-dialog max-w-4xl h-[90vh] flex flex-col bg-slate-50 dark:bg-slate-900">
             <DialogHeader>
               <DialogTitle className="text-sky-700 dark:text-sky-400 text-xl">Previsualización de Recibo</DialogTitle>
               <DialogDescription>

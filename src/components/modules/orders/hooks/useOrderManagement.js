@@ -1,3 +1,4 @@
+import { loadReferrers } from '@/lib/loadReferrers';
 import { useState, useEffect, useCallback, useRef } from 'react';
     import { useToast } from "@/components/ui/use-toast";
     import { format, differenceInYears, differenceInMonths, differenceInDays, parseISO } from 'date-fns';
@@ -60,9 +61,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
           return normalized;
         };
 
-        export const useOrderManagement = () => {
+        export const useOrderManagement = ({ locationSearch = '' } = {}) => {
           const { toast } = useToast();
           const { user } = useAuth();
+          const [ordersError, setOrdersError] = useState(null);
+          const [directoryError, setDirectoryError] = useState(null);
           const [orders, setOrders] = useState([]);
           const [ordersMeta, setOrdersMeta] = useState({ page: 1, pageSize: ORDERS_PAGE_SIZE, total: 0, totalPages: 1, hasMore: false, search: '' });
           const [patients, setPatients] = useState([]);
@@ -73,16 +76,22 @@ import { useState, useEffect, useCallback, useRef } from 'react';
           const [isDirectoryLoading, setIsDirectoryLoading] = useState(true);
           const [isOrdersLoading, setIsOrdersLoading] = useState(true);
 
-          const ordersSearchRef = useRef('');
+          const urlParams = new URLSearchParams(locationSearch);
+          const filterKey = JSON.stringify(Object.fromEntries(['status', 'from', 'until', 'attention'].filter(k => urlParams.has(k)).map(k => [k, urlParams.get(k)])));
+          const filtersRef = useRef({});
+          filtersRef.current = JSON.parse(filterKey);
+          const ordersSearchRef = useRef(urlParams.get('search') || '');
+          const requestIdRef = useRef(0);
           const latestPatientsRef = useRef([]);
 
           const loadDirectories = useCallback(async () => {
             setIsDirectoryLoading(true);
+            setDirectoryError(null);
             try {
               const patientParams = new URLSearchParams({ page: '1', pageSize: String(PATIENT_SELECTOR_PAGE) });
               const [patientsResp, referrersResp, studiesResp, packagesResp] = await Promise.all([
                 apiClient.get(`/patients?${patientParams.toString()}`),
-                apiClient.get('/referrers?limit=200'),
+                loadReferrers(),
                 apiClient.get('/analysis/detailed?limit=5000'),
                 apiClient.get('/packages/detailed?limit=5000')
               ]);
@@ -104,6 +113,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
               setPackages(packagesData || []);
               return safePatients;
             } catch (error) {
+              setDirectoryError(error.message || 'Error al cargar catálogos');
               if (error?.status === 429) {
                 toast({ title: 'Demasiadas peticiones', description: 'Has alcanzado el límite de solicitudes. Espera unos segundos o recarga la página.', variant: 'destructive' });
               } else {
@@ -116,12 +126,16 @@ import { useState, useEffect, useCallback, useRef } from 'react';
           }, [toast]);
 
           const loadOrders = useCallback(async ({ page = 1, search = ordersSearchRef.current, patientDirectory } = {}) => {
+            const requestId = ++requestIdRef.current;
             setIsOrdersLoading(true);
+            setOrdersError(null);
             try {
               ordersSearchRef.current = search || '';
               const params = new URLSearchParams({ page: String(page), pageSize: String(ORDERS_PAGE_SIZE) });
               if (ordersSearchRef.current) params.set('search', ordersSearchRef.current);
+              for (const [key, value] of Object.entries(filtersRef.current)) params.set(key, value);
               const resp = await apiClient.get(`/work-orders?${params.toString()}`);
+              if (requestId !== requestIdRef.current) return;
               const payload = Array.isArray(resp?.data) ? resp.data : (Array.isArray(resp) ? resp : []);
               const meta = resp?.meta || {};
               const directorySource = Array.isArray(patientDirectory) ? patientDirectory : (latestPatientsRef.current.length ? latestPatientsRef.current : patients);
@@ -161,9 +175,14 @@ import { useState, useEffect, useCallback, useRef } from 'react';
                 search: ordersSearchRef.current
               });
             } catch (error) {
-              toast({ title: 'Error al cargar órdenes', description: error.message, variant: 'destructive' });
+              if (requestId === requestIdRef.current) {
+                setOrdersError(error.message || 'Error al cargar órdenes');
+                // Record the attempted query so a failure does not trigger a retry loop.
+                setOrdersMeta(prev => ({...prev, search: ordersSearchRef.current}));
+                toast({ title: 'Error al cargar órdenes', description: error.message, variant: 'destructive' });
+              }
             } finally {
-              setIsOrdersLoading(false);
+              if (requestId === requestIdRef.current) setIsOrdersLoading(false);
             }
           }, [toast, patients]);
 
@@ -181,6 +200,22 @@ import { useState, useEffect, useCallback, useRef } from 'react';
             loadData();
           }, [loadData, user]);
 
+          const appliedFilterRef = useRef(filterKey);
+          useEffect(() => {
+            if (appliedFilterRef.current === filterKey) return;
+            appliedFilterRef.current = filterKey;
+            loadOrders({ page: 1 });
+          }, [filterKey, loadOrders]);
+
+          const ensurePatient = useCallback(async id => {
+            const patient = await apiClient.get(`/patients/${id}`);
+            if (patient.archived_at) throw new Error('Este paciente está archivado. Restaura su expediente antes de crear una orden.');
+            const normalized = {...patient, age: calculateAge(patient.date_of_birth)};
+            const merged = [normalized, ...latestPatientsRef.current.filter(p=>p.id!==id)];
+            latestPatientsRef.current=merged;setPatients(merged);
+            return normalized;
+          }, []);
+
           const generateOrderFolio = useCallback(async (date) => {
             const datePart = format(date, 'yyyy-MM-dd');
             try {
@@ -196,6 +231,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
             let isNewOrder = !orderData.id;
 
             const dataForDb = {
+              quote_id: orderData.quote_id || null,
               patient_id: orderData.patient_id || null,
               referring_entity_id: orderData.referring_entity_id || null,
               referring_doctor_id: orderData.referring_doctor_id || null,
@@ -466,7 +502,10 @@ import { useState, useEffect, useCallback, useRef } from 'react';
             getReferrerName,
             getStudiesAndParametersForOrder,
             isLoading,
+            ordersError,
+            directoryError,
             loadData,
-            loadOrders
+            loadOrders,
+            ensurePatient
           };
         };

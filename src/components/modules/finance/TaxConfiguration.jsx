@@ -1,182 +1,77 @@
-import React from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import SearchableSelect from '@/components/ui/SearchableSelect';
-import { motion } from 'framer-motion';
-import { Percent, Save, Loader2, Building } from 'lucide-react';
+import { apiClient } from '@/lib/apiClient';
 import { useSettings } from '@/contexts/SettingsContext';
-import { useToast } from '@/components/ui/use-toast';
-import { useAuth } from '@/contexts/AuthContext';
-import { logAuditEvent } from '@/lib/auditUtils';
-
-const TaxConfiguration = () => {
-  const { settings, setSettings, updateSettings, isLoading } = useSettings();
-  const { toast } = useToast();
-  const { user } = useAuth();
-  const [isSaving, setIsSaving] = React.useState(false);
-
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    const val = type === 'checkbox' ? checked : value;
-    setSettings(prev => ({
-      ...prev,
-      taxSettings: {
-        ...prev.taxSettings,
-        [name]: type === 'number' ? parseFloat(val) || 0 : val
+import { FinancePage, Field, ErrorPanel, FinanceDialog } from './shared/FinanceUI';
+export default function TaxConfiguration() {
+  const settings = useSettings();
+  const [saved, setSaved] = useState(null),
+    [draft, setDraft] = useState(null),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [discard, setDiscard] = useState(false),
+    [message, setMessage] = useState('');
+  useEffect(() => {
+    apiClient.get('/config/administration').then(r => {
+      setSaved(r);
+      setDraft({
+        ivaRate: 0,
+        pricesIncludeIva: false,
+        regimenFiscal: '',
+        ...r.taxSettings
+      });
+    }).catch(e => setError(e.message));
+  }, []);
+  useEffect(() => {
+    const warn = e => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = '';
       }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const change = (k, v) => {
+    setDraft(d => ({
+      ...d,
+      [k]: v
     }));
+    setDirty(true);
+    setMessage('');
   };
-  
-  const handleSelectChange = (name, value) => {
-    setSettings(prev => ({
-        ...prev,
-        taxSettings: {
-            ...prev.taxSettings,
-            [name]: value
-        }
-    }));
-  };
-
-  const handleSwitchChange = (name, checked) => {
-    setSettings(prev => ({
-      ...prev,
-      taxSettings: {
-        ...prev.taxSettings,
-        [name]: checked
-      }
-    }));
-  };
-
-  const handleSaveChanges = async () => {
-    setIsSaving(true);
+  const save = async e => {
+    e.preventDefault();
+    setBusy(true);
     try {
-      await updateSettings(settings);
-      toast({ title: "Éxito", description: "Configuración de impuestos guardada correctamente." });
-      await logAuditEvent('Finanzas:ConfiguracionImpuestosActualizada', { settings: settings.taxSettings }, user?.id);
-    } catch (error) {
-      toast({ title: "Error", description: `No se pudo guardar la configuración: ${error.message}`, variant: "destructive" });
+      const r = await apiClient.put('/config/section/taxSettings', {
+        value: {
+          ...draft,
+          ivaRate: Number(draft.ivaRate)
+        },
+        expected_version: saved.revision
+      });
+      setSaved(r);
+      setDraft(r.taxSettings);
+      setDirty(false);
+      setError('');
+      setMessage('Preferencias fiscales guardadas.');
+      await settings.refreshSettings?.();
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setIsSaving(false);
+      setBusy(false);
     }
   };
-
-  const regimenesFiscales = [
-    { value: "601", label: "601 - General de Ley Personas Morales" },
-    { value: "603", label: "603 - Personas Morales con Fines no Lucrativos" },
-    { value: "605", label: "605 - Sueldos y Salarios e Ingresos Asimilados a Salarios" },
-    { value: "606", label: "606 - Arrendamiento" },
-    { value: "612", label: "612 - Personas Físicas con Actividades Empresariales y Profesionales" },
-    { value: "614", label: "614 - Ingresos por intereses" },
-    { value: "616", label: "616 - Sin obligaciones fiscales" },
-    { value: "621", label: "621 - Incorporación Fiscal" },
-    { value: "626", label: "626 - Régimen Simplificado de Confianza" },
-  ];
-
-  if (isLoading || !settings?.taxSettings) {
-    return (
-      <div className="flex justify-center items-center h-full">
-        <Loader2 className="h-8 w-8 animate-spin text-green-500" />
-      </div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-    >
-      <Card className="shadow-xl glass-card overflow-hidden">
-        <CardHeader className="bg-gradient-to-br from-green-50 via-teal-50 to-cyan-50 dark:from-green-900/70 dark:via-teal-900/70 dark:to-cyan-900/70 p-6">
-          <div className="flex items-center">
-            <Percent className="h-10 w-10 mr-4 text-green-600 dark:text-green-400" />
-            <div>
-              <CardTitle className="text-3xl font-bold text-green-700 dark:text-green-300">
-                Configuración de Impuestos
-              </CardTitle>
-              <CardDescription className="text-slate-600 dark:text-slate-400">
-                Define las tasas de impuestos y la información fiscal para la facturación.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6 space-y-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="bg-slate-50 dark:bg-slate-800/60 shadow-md">
-              <CardHeader>
-                <CardTitle className="text-xl flex items-center text-slate-700 dark:text-slate-200">
-                  <Percent className="h-5 w-5 mr-2 text-green-500" />
-                  Impuestos Principales
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="ivaRate">Tasa de IVA (%)</Label>
-                  <Input 
-                    id="ivaRate" 
-                    name="ivaRate" 
-                    type="number" 
-                    value={settings.taxSettings.ivaRate} 
-                    onChange={handleInputChange} 
-                    placeholder="16"
-                    className="bg-white dark:bg-slate-700"
-                  />
-                </div>
-                <div className="flex items-center justify-between rounded-lg border p-3 shadow-sm bg-white dark:bg-slate-700">
-                  <div className="space-y-0.5">
-                    <Label htmlFor="pricesIncludeIva">¿Los precios de estudios/paquetes ya incluyen IVA?</Label>
-                    <p className="text-[0.8rem] text-muted-foreground">
-                      Actívalo si los precios que defines son los precios finales al cliente.
-                    </p>
-                  </div>
-                  <Switch
-                    id="pricesIncludeIva"
-                    name="pricesIncludeIva"
-                    checked={settings.taxSettings.pricesIncludeIva}
-                    onCheckedChange={(checked) => handleSwitchChange('pricesIncludeIva', checked)}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-slate-50 dark:bg-slate-800/60 shadow-md">
-              <CardHeader>
-                <CardTitle className="text-xl flex items-center text-slate-700 dark:text-slate-200">
-                  <Building className="h-5 w-5 mr-2 text-indigo-500" />
-                  Información Fiscal
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="regimenFiscal">Régimen Fiscal (SAT)</Label>
-                  <SearchableSelect
-                    value={settings.taxSettings.regimenFiscal}
-                    onValueChange={(value) => handleSelectChange('regimenFiscal', value)}
-                    options={regimenesFiscales.map(reg => ({ value: reg.value, label: reg.label }))}
-                    placeholder="Selecciona un régimen"
-                    searchPlaceholder="Buscar régimen..."
-                    emptyText="Sin opciones"
-                  />
-                </div>
-                 <p className="text-sm text-muted-foreground">
-                   La información de Razón Social y RFC se configura en <span className="font-semibold">Administración &gt; Configuración General &gt; Info. Lab</span>.
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-        </CardContent>
-        <CardFooter className="flex justify-end p-6">
-          <Button onClick={handleSaveChanges} disabled={isSaving || isLoading} className="bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700 text-white">
-            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {isSaving ? 'Guardando...' : 'Guardar Cambios'}
-          </Button>
-        </CardFooter>
-      </Card>
-    </motion.div>
-  );
-};
-
-export default TaxConfiguration;
+  return <FinancePage title="Configuración fiscal" description="Revisa las preferencias fiscales del laboratorio. Los importes históricos permanecen como fueron registrados.">{error && <ErrorPanel error={error} />} {draft && <form onSubmit={save} className="lab-panel p-5 space-y-5"><p className="text-sm text-muted-foreground">Estas preferencias no recalculan órdenes ni activan el timbrado de CFDI.</p><div className="grid sm:grid-cols-2 gap-4"><Field label="Tasa de IVA configurada (%)"><Input required type="number" min="0" max="100" step="0.01" value={draft.ivaRate} onChange={e => change('ivaRate', e.target.value)} /></Field><Field label="Clave de régimen fiscal"><Input maxLength={50} value={draft.regimenFiscal || ''} onChange={e => change('regimenFiscal', e.target.value)} /></Field></div><label className="flex gap-2 text-sm"><input type="checkbox" checked={draft.pricesIncludeIva} onChange={e => change('pricesIncludeIva', e.target.checked)} />Los precios configurados incluyen IVA</label><p className="text-sm" role="status">{message || (dirty ? 'Hay cambios sin guardar.' : 'Sin cambios pendientes.')}</p><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" disabled={!dirty || busy} onClick={() => setDiscard(true)}>Descartar cambios</Button><Button type="submit" disabled={!dirty || busy}>{busy ? 'Guardando…' : 'Guardar preferencias'}</Button></div></form>}{discard && <FinanceDialog title="¿Descartar los cambios?" description="Se recuperarán los últimos valores guardados." onClose={() => setDiscard(false)}><Button onClick={() => {
+        setDraft({
+          ivaRate: 0,
+          pricesIncludeIva: false,
+          ...saved.taxSettings
+        });
+        setDirty(false);
+        setDiscard(false);
+      }}>Descartar cambios</Button></FinanceDialog>}</FinancePage>;
+}

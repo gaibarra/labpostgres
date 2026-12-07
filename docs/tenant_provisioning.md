@@ -1,220 +1,128 @@
-# Guía: Crear un nuevo tenant (laboratorio)
+# Crear un tenant con el catálogo maestro de Hematos
 
-Esta guía explica paso a paso cómo crear un tenant nuevo, qué hace cada comando y cómo verificar que los estudios base quedaron cargados.
+## 1. Estrategia
 
----
-## 1. ¿Qué es un tenant?
-Un *tenant* es una instancia lógica (base de datos propia) para un laboratorio. Cada tenant tiene:
-- Su propia base PostgreSQL (ej: `lab_milab`)
-- Un usuario administrador inicial
-- Estudios y parámetros precargados (paneles clínicos comunes)
+Cada nuevo laboratorio recibe una copia independiente del catálogo vigente del tenant registrado con slug `hematos`. Su base se resuelve desde `master.tenants.db_name`; no se deduce del nombre visible ni se clona la base completa.
 
----
-## 2. Prerrequisitos
-1. Tener variables de conexión PostgreSQL configuradas (en `.env` o exportadas):
-   - `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`
-   - `MASTER_PGDATABASE` (por defecto `lab_master` si no se especifica)
-2. El rol de PostgreSQL debe poder crear bases de datos (o la DB ya existir).
-3. Node.js instalado (v18+ recomendado).
+La lectura de Hematos usa una transacción PostgreSQL de solo lectura y una instantánea consistente. Los cambios posteriores en Hematos afectan a las siguientes altas, pero no se sincronizan con los tenants ya creados.
 
----
-## 3. Estructura relevante
-```
-server/scripts/provisionTenant.js                 # Script principal de aprovisionamiento
-server/scripts/migrations/0001_core_schema.sql    # Tablas base mínimas (studies/parameters/reference_ranges)
-server/scripts/migrations/0002_domain_core.sql    # Dominio inicial (patients, work_orders básicos, analysis catálogo paralelo)
-server/scripts/migrations/0003_full_domain_extension.sql  # Tablas extendidas (marketing, precios, loyalty, perfiles, auditoría, etc.)
-server/scripts/migrations/0004_security_policies.sql      # Funciones permisos y RLS / policies
-server/scripts/migrations/0005_seed_roles_permissions.sql # Seed roles y permisos base
-server/scripts/migrations/0006_analysis_reference_ranges.sql # Tabla moderna de rangos (analysis_reference_ranges)
-server/scripts/migrations/0007_analysis_add_metadata.sql     # Metadatos adicionales en analysis (description, indications, sample_type...)
-server/scripts/seedDefaultStudies.js              # Inserta estudios y parámetros base
-```
+Se copian exclusivamente estas tablas:
 
-> Nota: `sql/setup.sql` queda como script legacy para instalaciones anteriores. Ya no se aplica automáticamente si existen migraciones 0003+.
+| Tabla | Datos conservados |
+|---|---|
+| `analysis` | Claves, nombres, categorías, precios base, estado activo y metadatos de muestra/proceso |
+| `analysis_parameters` | Parámetros, unidades, decimales y orden |
+| `analysis_reference_ranges` | Límites, edad, sexo, texto, notas, unidades y método |
+| `analysis_packages` | Nombres, descripciones y precios de paquetes |
+| `analysis_package_items` | Composición y posiciones originales de los componentes |
 
----
-## 4. Qué hace el script `provisionTenant.js`
-Orden simplificado de operaciones:
-1. (Master) Inserta/actualiza registro del tenant (tabla `tenants`) y crea admin.
-2. Crea la base de datos del tenant (`lab_<slug>`) si no existe.
-3. Conecta a esa nueva base y aplica cada archivo SQL de `scripts/migrations` en orden (0001, 0002, ...).
-   - 0001 crea tablas básicas: `studies`, `parameters`, `reference_ranges`, `_tenant_bootstrap`.
-   - 0002 crea todo el dominio: `patients`, `analysis*` (catálogo paralelo si se usa), `work_orders`, `work_order_items`, `branches`, `referrers`, `packages`, `templates`, índices y triggers de `updated_at`.
-4. Ejecuta el *seed* (`seedDefaultStudies.js`) que inserta ~14 estudios predefinidos con sus parámetros y rangos.
-   - Después del seed, todos los análisis cuyo nombre inicia con “Perfil …” se convierten automáticamente en registros de `analysis_packages` con sus ítems (`analysis_package_items`), por lo que ya aparecen como Paquetes desde el primer arranque.
-   - Si existe la migración 0006 se usarán `analysis_reference_ranges` para el catálogo moderno (`analysis` / `analysis_parameters`).
-   - Si además está aplicada la 0007 se poblarán (cuando se definan en el array PANELS) campos descriptivos opcionales: description, indications, sample_type, sample_container, processing_time_hours, general_units.
-5. Registra un evento `tenant_provisioned`.
+Se generan UUID nuevos y se remapean las relaciones. Las fechas de creación usan los valores por defecto del destino. No se copian pacientes, órdenes, resultados, usuarios, configuración, movimientos financieros ni precios negociados por referente. El catálogo de antibióticos mantiene su inicialización independiente.
 
-Si algo falla en migraciones o seed, se muestra un aviso pero la creación puede continuar; debes revisar logs.
+Los seeders `seedDefaultStudies.js` y `seedSingleParameterStudies.js` quedan como herramientas históricas: el aprovisionamiento ya no los ejecuta. Tampoco genera perfiles adicionales, rellena metadatos ni recalcula rangos clínicos después de copiar Hematos.
 
----
-## 5. Crear un nuevo tenant (full domain listo)
-El comando NO cambia tras la migración 0006; simplemente ahora se crea también la tabla `analysis_reference_ranges` y el backend la detecta automáticamente.
-Ejecuta (desde la **raíz** del repositorio):
-```bash
-node server/scripts/provisionTenant.js --slug=hematos --email=admin@hematos.com --password='ClaveSegura123!'
-```
-Parámetros:
-- `--slug`: identificador corto (se usa para construir el nombre de la DB: `lab_<slug>`)
-- `--email`: correo del administrador inicial
-- `--password`: contraseña inicial (se almacena con hash)
-- `--plan` (opcional): plan comercial (`standard`, `premium`, etc.)
+### Compatibilidad con los cinco vínculos históricos
 
-Ejemplo con plan:
-```bash
-node server/scripts/provisionTenant.js --slug=milab --email=admin@milab.com --password='Pass2025*' --plan=premium
-```
+La carga mantiene una excepción para cinco vínculos históricos que fueron aprobados para omisión. Tras la reparación del catálogo de Hematos ya no se omiten componentes; la excepción solo sirve para esos IDs si se restaura una versión antigua del origen:
 
-> Nota: Si ejecutas el script **estando ya dentro** de `server/scripts`, NO repitas la ruta. Usa:
-> ```bash
-> node provisionTenant.js --slug=hematos --email=admin@hematos.com --password='ClaveSegura123!'
-> ```
-> Error típico: `Cannot find module .../server/scripts/server/scripts/provisionTenant.js` → ruta duplicada.
+| Paquete | Posiciones originales omitidas |
+|---|---|
+| Perfil Geriátrico | 3 y 10 |
+| Perfil Lipídico | 3 y 4 |
+| Perfil Preoperatorio | 3 |
 
-### 5.1 Limpiar paquetes "test" en cualquier tenant
-Si detectas paquetes marcados como "test" (por ejemplo, usados para QA), elimínalos directamente en la base del tenant (`lab_<slug>`). Los ítems relacionados se borran en cascada gracias a la FK `ON DELETE CASCADE` hacia `analysis_package_items`.
+La lista aprobada de IDs de componente y de análisis inexistente está en `HEMATOS_OMITTED_COMPONENTS`, en `server/services/tenantCatalog.js`. Se aplica solo al origen `hematos` y solo mientras esos análisis sigan faltando. Si un vínculo se repara, vuelve a copiarse. Otros vínculos rotos detienen el alta. Hematos no se modifica y no se renumeran las posiciones restantes.
+
+Cada copia registra los componentes omitidos, conteos de origen y destino, tenant fuente y huella SHA-256 en `_tenant_catalog_bootstrap.provenance` y en el evento `provisioned` de la base maestra.
+
+## 2. Requisitos
+
+- Node.js 20 y dependencias del backend instaladas.
+- Base maestra con `sql/20251001_create_tenant_master_schema.sql` aplicado.
+- Tenant `hematos` registrado, activo y accesible.
+- Variables `MASTER_PGHOST`, `MASTER_PGPORT`, `MASTER_PGUSER`, `MASTER_PGPASSWORD`, `MASTER_PGDATABASE` para la maestra; admiten respaldo en `PG*`, con base maestra por defecto `lab_master`.
+- Variables `TENANT_PGHOST`, `TENANT_PGPORT`, `TENANT_PGUSER`, `TENANT_PGPASSWORD` para las bases de laboratorios, con respaldo en `PG*`.
+- El rol de tenants necesita `CREATEDB` y lectura del catálogo de Hematos. Para crear la base se conecta a `TENANT_ADMIN_DATABASE` (por defecto `postgres`).
+
+Este script utiliza las variables `PG*`, `MASTER_PG*` y `TENANT_PG*`; no usa `DATABASE_URL` para resolver esas conexiones.
+
+## 3. Crear el laboratorio
+
+Desde la raíz del repositorio, reemplazando los valores de ejemplo:
 
 ```bash
-DB=lab_milab   # reemplaza por la base del tenant
-# Listar paquetes sospechosos
-psql "$DB" -c "SELECT id, name, description FROM analysis_packages WHERE name ILIKE '%test%' OR description ILIKE '%test%';"
-
-# Eliminar los paquetes de prueba
-psql "$DB" -c "DELETE FROM analysis_packages WHERE name ILIKE '%test%' OR description ILIKE '%test%';"
+node server/scripts/provisionTenant.js --slug=milab --email=admin@example.com --password='CAMBIAR_PASSWORD' --plan=standard
 ```
 
-> Ajusta el filtro si tus paquetes de prueba usan otra convención (por ejemplo `slug` o `price IS NULL`).
+También existe `npm --prefix server run provision:tenant -- ...`.
 
-### 5.2 Re-sincronizar los paquetes "Perfil" con estudios individuales
-Para cualquier tenant aprovisionado antes de esta actualización, si los paquetes tipo Perfil muestran "Estudio desconocido" en la UI, vuelve a enlazarlos con los estudios individuales ejecutando:
+Se admiten `--verify=1` y `--autofix=1` (valores predeterminados) para las verificaciones generales y los permisos. No desactivan la integridad de la copia ni habilitan modificaciones automáticas del catálogo clínico.
+
+El slug y la base `lab_<slug>` deben ser nuevos. Se rechazan tenants registrados y bases preexistentes, incluso si están vacías; nunca se sobrescribe Hematos ni se usa este comando para actualizar laboratorios existentes.
+
+## 4. Secuencia del aprovisionamiento
+
+1. Comprobar que el destino no esté registrado.
+2. Resolver Hematos en la maestra, leer su catálogo y aplicar las cinco omisiones aprobadas. Validar las relaciones restantes antes de crear la base destino.
+3. Crear la base nueva y ejecutar en orden `server/scripts/migrations/*.sql` y `sql/tenant_migrations/*.sql`. Un fallo de migración detiene el proceso.
+4. Copiar las cinco tablas en una transacción sobre una única conexión. Comprobar que el destino esté vacío, insertar con UUID nuevos, verificar conteos y registrar la procedencia.
+5. Completar las estructuras operativas y verificaciones generales del nuevo laboratorio, conservando el catálogo copiado.
+6. Registrar el tenant activo, su administrador inicial, la versión de migraciones y el evento de provisión en la maestra.
+
+Un error durante la copia revierte todas sus inserciones. No existe una transacción global que incluya `CREATE DATABASE`: un fallo posterior a crear la base puede dejar una base parcial sin registrar. El script no la elimina ni reintenta sobre ella automáticamente; debe revisarse antes de una recuperación operativa.
+
+## 5. Verificar el catálogo cargado
+
+Con las credenciales del servidor de tenants:
 
 ```bash
-DB=lab_milab   # reemplaza por la base del tenant
-node server/scripts/seedSingleParameterStudies.js --db="$DB"
-node server/scripts/seedDefaultStudies.js --db="$DB"
+psql -d lab_milab -c 'SELECT copied_at, provenance FROM _tenant_catalog_bootstrap;'
+psql -d lab_milab -c 'SELECT count(*) FROM analysis;'
+psql -d lab_milab -c 'SELECT count(*) FROM analysis_parameters;'
+psql -d lab_milab -c 'SELECT count(*) FROM analysis_reference_ranges;'
+psql -d lab_milab -c 'SELECT count(*) FROM analysis_packages;'
+psql -d lab_milab -c 'SELECT count(*) FROM analysis_package_items;'
+node server/tools/verify-new-tenant.js --slug=milab
 ```
 
-El primer comando asegura que existan los análisis individuales (TSH, Creatinina, etc.). El segundo limpia ítems huérfanos, crea los estudios faltantes si es necesario y vuelve a poblar `analysis_package_items` mapeando cada parámetro del Perfil al estudio correspondiente. Después de correr ambos comandos, los paquetes mostrarán todos los componentes (mismo número de parámetros que el Estudio) y la UI listará los nombres reales en "Items incluidos".
+Los conteos esperados se toman de la instantánea de cada carga, no de números fijos. `provenance.omitted` explica la diferencia de componentes entre origen y destino. El verificador general es complementario; la comparación de conteos y relaciones se realiza durante la copia.
 
----
-## 6. Verificar que se sembraron los estudios y el dominio
-Una vez creado el tenant (ejemplo `hematos` → DB `lab_hematos`):
+## 6. Pruebas
+
+Las pruebas unitarias están en `server/tests/tenantCatalog.test.js`. Las pruebas de integración son optativas y solo aceptan un clúster desechable cuyo socket esté bajo `/tmp/labg40-catalog-pg.*`:
+
 ```bash
-psql lab_hematos -c "SELECT COUNT(*) AS estudios FROM studies;"
-psql lab_hematos -c "SELECT name, category FROM studies ORDER BY name LIMIT 10;"
-```
-Deberías ver los estudios como: Biometría Hemática, Perfil Tiroideo, Perfil Hepático, etc.
-
-Verifica también que existen las tablas de dominio:
-```bash
-psql lab_hematos -c "\dt"
-```
-Debes encontrar al menos:
-```
-_tenant_bootstrap
-studies, parameters, reference_ranges
-patients, work_orders, work_order_items
-branches, referrers, packages, templates
-analysis, analysis_parameters (si catálogo moderno)
-analysis_reference_ranges (si migración 0006 aplicada)
- (columns extra de analysis si migración 0007: description, indications, sample_type, sample_container, processing_time_hours, general_units)
+CATALOG_TEST_PGHOST=/tmp/labg40-catalog-pg.XXXXXX CATALOG_TEST_PGPORT=55467 \
+  npm --prefix server test -- tests/tenantCatalog.test.js
 ```
 
-Para inspeccionar parámetros de un estudio:
-```bash
-psql lab_hematos -c "SELECT s.name, p.name param, p.unit FROM studies s JOIN parameters p ON p.study_id=s.id WHERE s.name='Biometría Hemática' ORDER BY p.position;"
-```
+Verifican remapeo, conservación de datos y orden, omisiones aprobadas, exclusión de datos operativos, rollback, rechazo de destinos existentes y provisión completa. No se conectan a las bases configuradas en `.env`.
 
-Ver rangos de referencia de un parámetro específico:
-```bash
-psql lab_hematos -c "SELECT p.name, r.sexo, r.edad_min, r.edad_max, r.valor_min, r.valor_max FROM parameters p JOIN reference_ranges r ON r.parameter_id=p.id WHERE p.name='Hemoglobina' ORDER BY r.sexo, r.edad_min;"
-```
+## Protección de estudios utilizados por paquetes
 
-Si usas el catálogo moderno y migración 0006, para un parámetro moderno:
-```bash
-psql lab_hematos -c "SELECT ap.name, rr.sex, rr.age_min, rr.age_max, rr.lower, rr.upper FROM analysis_parameters ap JOIN analysis_reference_ranges rr ON rr.parameter_id=ap.id WHERE ap.name='Hemoglobina' ORDER BY rr.sex, rr.age_min;"
-```
+La migración `021_protect_packaged_analysis.sql` agrega una clave foránea condicional desde `analysis_package_items.analysis_ref_id` a `analysis.id`, con `ON DELETE RESTRICT`. La columna se calcula únicamente para componentes de tipo `analysis`; los componentes de tipo `package` conservan su comportamiento.
 
-Verificar columnas nuevas (migración 0007) en `analysis`:
-```bash
-psql lab_hematos -c "SELECT column_name FROM information_schema.columns WHERE table_name='analysis' AND column_name IN ('description','indications','sample_type','sample_container','processing_time_hours','general_units');"
-```
+La protección opera en PostgreSQL, incluso ante borrados directos o solicitudes concurrentes. `DELETE /api/analysis/:id` devuelve HTTP 409 con código `ANALYSIS_IN_PACKAGE`, un mensaje legible y los paquetes que utilizan el estudio. El estudio podrá eliminarse cuando ya no pertenezca a ningún paquete. La migración bloquea además nuevos vínculos a estudios inexistentes.
 
----
-## 7. Rehacer un tenant desde cero
-Si quieres borrar y recrear:
-```bash
-dropdb lab_hematos
-createdb lab_hematos
-node server/scripts/provisionTenant.js --slug=hematos --email=admin@hematos.com --password='OtraClave123!'
-```
+La restricción se crea inicialmente como `NOT VALID` para permitir reparar vínculos huérfanos históricos; esto no desactiva la protección de escrituras ni de borrados. Se valida completamente cuando no quedan huérfanos. La versión equivalente para instalaciones individuales está en `sql/20261206_protect_packaged_analysis.sql`.
 
-Si la DB existe pero faltan tablas (seed o migraciones fallaron la primera vez):
-```bash
-psql lab_hematos -f server/scripts/migrations/0001_core_schema.sql
-psql lab_hematos -f server/scripts/migrations/0002_domain_core.sql
-node server/scripts/seedDefaultStudies.js --db=lab_hematos
-```
+## Reparación de Hematos
 
-### 7.1 Actualizar un tenant antiguo (que sólo tenía tablas de estudios)
-Si aprovisionaste antes de la migración 0002 y ahora quieres todas las tablas:
-```bash
-psql lab_mi_tenant -f server/scripts/migrations/0002_domain_core.sql
-# (reseed opcional — sólo crea estudios faltantes)
-node server/scripts/seedDefaultStudies.js --db=lab_mi_tenant
-```
-Esto añadirá pacientes, órdenes, paquetes, etc. sin borrar datos existentes.
+`node server/scripts/repairHematosCatalog.js` muestra la vista previa. Con `--apply`, realiza una transacción que:
 
----
-## 8. Errores comunes
-| Mensaje | Causa | Solución |
-|---------|-------|----------|
-| `Cannot find module ... server/scripts/server/scripts/...` | Ruta duplicada | Usar `node provisionTenant.js` dentro de la carpeta o ruta completa desde raíz |
-| `relation "studies" does not exist` | Seed antes de migraciones | Asegurar migraciones (ya automatizado en versión actual) |
-| `permission denied to create database` | Rol PG sin CREATEDB | Crear DB manualmente o usar usuario con privilegios |
-| `duplicate key value violates unique constraint on studies.name` | Seed repetido | Es normal si ya existía; el script omite duplicados |
+- Reasigna albúmina y HDL del geriátrico a los estudios existentes.
+- Consolida el paquete lipídico en el estudio existente «Perfil de Lípidos».
+- Reasigna TP del preoperatorio y retira del paquete el INR separado, conservando su estudio.
+- Completa el LDL vacío copiando el parámetro y rangos ya configurados en «Perfil de Lípidos».
+- Configura dos decimales para el INR incluido en TP y explicita su muestra como plasma citratado.
 
----
-## 9. Personalizar el seed
-Editar `server/scripts/seedDefaultStudies.js`:
-- Añadir o quitar paneles en el arreglo `PANELS`.
-- Ejecutar de nuevo el seed sólo afectará estudios inexistentes (no actualiza los ya creados).
+No elimina estudios ni modifica órdenes o resultados. Guarda el estado anterior y posterior en `system_audit_logs` con acción `hematos_catalog_repair_20261206`. El script verifica el estado esperado antes de escribir y reconoce una ejecución ya aplicada. No incorpora nuevas fórmulas automáticas ni inventa intervalos de referencia.
 
-Para forzar actualización, elimina el estudio manualmente:
-```bash
-psql lab_hematos -c "DELETE FROM studies WHERE name='Perfil Cardíaco';"
-node server/scripts/seedDefaultStudies.js --db=lab_hematos
-```
-
----
-## 10. Seguridad y siguientes pasos
-- Cambiar la contraseña inicial del admin desde la aplicación.
-- Configurar claves de integraciones (OpenAI, etc.).
-- Revisar logs iniciales para confirmar que no hubo warnings críticos.
-
----
-## 11. Resumen rápido (TL;DR)
-```bash
-# Crear tenant
-node server/scripts/provisionTenant.js --slug=demo --email=admin@demo.com --password='Clave123!'
-# Verificar
-psql lab_demo -c "SELECT COUNT(*) FROM studies;"
-psql lab_demo -c "\dt"   # Confirmar tablas de dominio
-# Re-seed (si fuese necesario)
-node server/scripts/seedDefaultStudies.js --db=lab_demo
-```
-
-Listo: el nuevo laboratorio queda operativo con estudios base y rangos de referencia.
-
----
-## 12. Primeros pasos prácticos (API)
+## 7. Primeros pasos prácticos (API)
 Suponiendo que ya iniciaste la API local y obtuviste un token JWT para el admin del tenant.
 
 Crear un paciente (POST /api/patients):
 ```bash
-curl -X POST http://localhost:3000/api/patients \
+curl -X POST http://localhost:4100/api/patients \
    -H "Authorization: Bearer <TOKEN>" \
    -H 'Content-Type: application/json' \
    -d '{"first_name":"Juan","last_name":"Pérez","date_of_birth":"1985-04-10","sex":"M"}'
@@ -222,17 +130,17 @@ curl -X POST http://localhost:3000/api/patients \
 
 Listar pacientes recientes:
 ```bash
-curl -H "Authorization: Bearer <TOKEN>" http://localhost:3000/api/patients
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:4100/api/patients
 ```
 
 Obtener folio siguiente de orden (GET /api/work-orders/next-folio):
 ```bash
-curl -H "Authorization: Bearer <TOKEN>" http://localhost:3000/api/work-orders/next-folio
+curl -H "Authorization: Bearer <TOKEN>" http://localhost:4100/api/work-orders/next-folio
 ```
 
 Crear orden de trabajo mínima (POST /api/work-orders):
 ```bash
-curl -X POST http://localhost:3000/api/work-orders \
+curl -X POST http://localhost:4100/api/work-orders \
    -H "Authorization: Bearer <TOKEN>" \
    -H 'Content-Type: application/json' \
    -d '{"patient_id":"<PATIENT_UUID>","notes":"Toma ayunas"}'
@@ -240,7 +148,7 @@ curl -X POST http://localhost:3000/api/work-orders \
 
 Agregar ítem (si existe catálogo "analysis") (POST /api/work-orders/:id/items):
 ```bash
-curl -X POST http://localhost:3000/api/work-orders/<ORDER_ID>/items \
+curl -X POST http://localhost:4100/api/work-orders/<ORDER_ID>/items \
    -H "Authorization: Bearer <TOKEN>" \
    -H 'Content-Type: application/json' \
    -d '{"analysis_id":"<ANALYSIS_UUID>"}'
@@ -249,13 +157,13 @@ curl -X POST http://localhost:3000/api/work-orders/<ORDER_ID>/items \
 Publicar resultados (ejemplo conceptual):
 ```bash
 # PATCH orden a published (si endpoint disponible)
-curl -X PATCH http://localhost:3000/api/work-orders/<ORDER_ID> \
+curl -X PATCH http://localhost:4100/api/work-orders/<ORDER_ID> \
    -H "Authorization: Bearer <TOKEN>" -H 'Content-Type: application/json' \
    -d '{"status":"published"}'
 ```
 
 ---
-## 13. Ejemplos SQL directos (opcional)
+## 8. Ejemplos SQL directos (opcional)
 Insertar un paciente directo en SQL:
 ```sql
 INSERT INTO patients(first_name,last_name,date_of_birth,sex) VALUES('Ana','López','1992-11-05','F') RETURNING id;
@@ -279,41 +187,13 @@ ORDER BY wo.created_at DESC LIMIT 20;
 ```
 
 ---
-## 14. Detección de tablas faltantes / upgrade rápido
-Para validar si un tenant viejo necesita la migración 0002:
-```bash
-psql lab_viejo -c "SELECT to_regclass('public.patients') AS patients, to_regclass('public.work_orders') AS work_orders;"
-```
-Si devuelve `NULL`, aplicar:
-```bash
-psql lab_viejo -f server/scripts/migrations/0002_domain_core.sql
-```
 
----
-## 15. Limpieza y reprocesos
-Eliminar completamente un tenant (datos se pierden):
-```bash
-dropdb lab_demo
-psql lab_master -c "DELETE FROM tenants WHERE slug='demo';"
-```
-Re-crear después con el script de provisión.
 
----
-## 16. Checklist rápida de salud post-provisión
-```bash
-psql lab_nuevo -c "SELECT count(*) FROM studies;"              # >= 10
-psql lab_nuevo -c "SELECT count(*) FROM parameters;"           # > 0
-psql lab_nuevo -c "SELECT to_regclass('public.patients');"     # not null
-psql lab_nuevo -c "SELECT to_regclass('public.work_orders');"  # not null
-psql lab_nuevo -c "SELECT to_regclass('public.packages');"     # not null
-```
-Si algo falta, aplicar nuevamente la migración correspondiente.
+## Portal del propietario
 
----
-## 17. Próximos pasos sugeridos
-1. Configurar plantillas (`templates`) para reportes propios.
-2. Cargar catálogo extendido de análisis si se usa módulo `analysis` (script dedicado futuro).
-3. Implementar backups automáticos (pg_dump + cron). 
-4. Habilitar monitoreo (Prometheus/Grafana) y alertas básicas.
-5. Revisar políticas de acceso si se añade autenticación multi-rol.
-
+Con `PLATFORM_ENABLED=1`, el CLI delega al servicio compartido con `/propietario`.
+Acepta `--city=<UUID>`; si se omite, utiliza Mérida. Requiere las migraciones del
+portal y el rol exclusivo `PROVISION_PGUSER`. El tenant se crea en preparación,
+sin iniciar el período gratuito. Se recomienda omitir `--password` y generar
+la invitación desde el portal. El camino anterior se conserva cuando el portal
+no está habilitado. Consulta [operación y despliegue](owner_platform.md).

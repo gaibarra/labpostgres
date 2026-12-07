@@ -9,7 +9,7 @@ const httpLogger = pinoHttp({
   logger,
   genReqId: (req) => req.id || crypto.randomUUID(),
   redact: {
-    paths: ['req.headers.authorization', 'res.headers["set-cookie"]', 'req.headers.cookie'],
+    paths: ['req.headers.authorization', 'res.headers["set-cookie"]', 'req.headers.cookie', 'req.headers["x-platform-csrf"]', 'req.headers["x-signature"]'],
     remove: true
   }
 });

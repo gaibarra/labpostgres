@@ -52,6 +52,7 @@ const buildOrderManagementState = (overrides = {}) => ({
   getStudiesAndParametersForOrder: vi.fn(),
   loadData: vi.fn(),
   loadOrders: vi.fn(),
+  ensurePatient: vi.fn().mockResolvedValue({ id: 'p1' }),
   ...overrides,
 });
 
@@ -108,13 +109,25 @@ describe('Orders new patient navigation flow', () => {
     );
 
     await waitFor(() => expect(openModalSpy).toHaveBeenCalledTimes(1));
-    expect(openModalSpy).toHaveBeenCalledWith('form', { ...orderManagementState.initialOrderForm, patient_id: 'p1' });
+    expect(openModalSpy).toHaveBeenCalledWith('form', { ...orderManagementState.initialOrderForm, patient_id: 'p1', order_date: expect.any(Date) });
 
     await waitFor(() => {
       expect(recordedStates.length).toBeGreaterThan(1);
       expect(recordedStates.at(-1)).toEqual({});
     });
     expect(recordedStates[0]).toEqual({ newPatientId: 'p1' });
+  });
+
+  it('waits for the selected patient even when outside the loaded directory', async () => {
+    let finish;
+    orderManagementState.patients = [];
+    orderManagementState.ensurePatient.mockImplementation(() => new Promise(resolve => { finish = () => { orderManagementState.patients = [{ id: 'p1' }]; resolve({ id: 'p1' }); }; }));
+    render(<MemoryRouter initialEntries={[{ pathname: '/orders', state: { newPatientId: 'p1' } }]}><Routes><Route path='/orders' element={<Orders />} /></Routes></MemoryRouter>);
+    await waitFor(() => expect(orderManagementState.ensurePatient).toHaveBeenCalledWith('p1'));
+    expect(openModalSpy).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(openModalSpy).toHaveBeenCalledTimes(1));
+    expect(openModalSpy).toHaveBeenCalledWith('form', expect.objectContaining({ patient_id: 'p1' }));
   });
 
   it('does not reopen the modal when navigating away and back without a new patient id', async () => {

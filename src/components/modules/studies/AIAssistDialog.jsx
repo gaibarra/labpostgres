@@ -1,3 +1,4 @@
+import { hasConfiguredAI } from '@/lib/aiAvailability';
 import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ const AIAssistDialog = ({ isOpen, onOpenChange, onGenerationSuccess }) => {
   useEffect(() => {
     if (!settings) { setIsLoadingSettings(true); return; }
     setIsLoadingSettings(false);
-    setApiKey(settings?.integrations?.openaiApiKey || '');
+    setApiKey(hasConfiguredAI(settings?.integrations));
   }, [settings]);
 
   useEffect(() => () => { if (pollAbort) try { pollAbort.abort(); } catch (e) { /* ignore */ } }, [pollAbort]);
@@ -332,7 +333,7 @@ const AIAssistDialog = ({ isOpen, onOpenChange, onGenerationSuccess }) => {
       return;
     }
     if (missingKey) {
-      toast({ title:'Falta clave OpenAI', description:'Configura la clave en Integraciones.', variant:'destructive' });
+      toast({ title:'Falta configurar IA', description:'Configura una clave de OpenAI o DeepSeek en Integraciones.', variant:'destructive' });
       return;
     }
     setIsGenerating(true);
@@ -367,15 +368,15 @@ const AIAssistDialog = ({ isOpen, onOpenChange, onGenerationSuccess }) => {
       <div className="grid gap-4 py-4">
         {missingKey && (
           <div className="rounded-md border border-red-400 dark:border-red-700 bg-red-50 dark:bg-red-900/40 p-3 text-xs text-red-700 dark:text-red-300 space-y-1">
-            <div className="font-semibold flex items-center"><AlertTriangle className="h-4 w-4 mr-1"/> Falta clave de OpenAI</div>
-            <p>Configura una clave en Configuración → Integraciones.</p>
+            <div className="font-semibold flex items-center"><AlertTriangle className="h-4 w-4 mr-1"/> Falta configurar IA</div>
+            <p>Configura OpenAI o DeepSeek en Configuración → Integraciones.</p>
           </div>
         )}
         {isGenerating && (
           <div className="space-y-2 text-xs">
             <div className="flex justify-between"><span>Generando...</span><span>{progress}%</span></div>
             <div className="h-2 w-full bg-neutral-800 rounded overflow-hidden">
-              <div className="h-full bg-gradient-to-r from-purple-500 to-indigo-500 transition-all duration-500" style={{ width: `${Math.min(progress,100)}%` }} />
+              <div className="h-full bg-gradient-to-r from-teal-600 to-cyan-600 transition-all duration-500" style={{ width: `${Math.min(progress,100)}%` }} />
             </div>
             {progressMsg && <div className="italic opacity-75">{progressMsg}</div>}
             <div className="flex gap-2">
@@ -394,10 +395,10 @@ const AIAssistDialog = ({ isOpen, onOpenChange, onGenerationSuccess }) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="lab-experience lab-study-dialog lab-panel sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle className="flex items-center">
-            <Sparkles className="mr-2 h-5 w-5 text-purple-500" />
+            <Sparkles className="mr-2 h-5 w-5 text-primary" />
             Asistente IA para Estudios
           </DialogTitle>
           <DialogDescription>

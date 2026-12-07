@@ -49,6 +49,7 @@ router.get('/results', auth, requirePermission('orders','read'), async (req,res,
        ORDER BY ab.name ASC`, params);
     return res.json({ items: rows });
   } catch (e) {
+    if (e.code === 'P0027') return next(new AppError(409, 'Reabre la orden antes de modificar el antibiograma validado.', 'REPORT_REOPEN_REQUIRED'));
     console.error('[ANTIBIOGRAM_GET_FAIL]', e);
     return next(new AppError(500,'Error obteniendo resultados','ANTIBIOGRAM_GET_FAIL'));
   }
@@ -74,8 +75,9 @@ router.post('/results', auth, requirePermission('orders','enter_results'), async
     if (unknown.length) return next(new AppError(400,`Antibióticos desconocidos: ${unknown.join(', ')}`,'UNKNOWN_ANTIBIOTICS'));
 
     // Upsert within a transaction
-    await ap.query('BEGIN');
+    const client = await ap.connect();
     try {
+      await client.query('BEGIN');
       let inserted = 0, updated = 0;
       for (const r of results) {
         const abId = codeToId.get(String(r.antibiotic_code).trim());
@@ -89,7 +91,7 @@ router.post('/results', auth, requirePermission('orders','enter_results'), async
           work_order_id, analysis_id || null, iso, organism || null, specimen_type || null, method || null, standard || null, standard_version || null,
           abId, measureType, valueNum, unit, interp, comments
         ];
-        const { rowCount } = await ap.query(
+        const { rowCount } = await client.query(
           `INSERT INTO antibiogram_results(
             work_order_id, analysis_id, isolate_no, organism, specimen_type, method, standard, standard_version,
             antibiotic_id, measure_type, value_numeric, unit, interpretation, comments
@@ -102,13 +104,14 @@ router.post('/results', auth, requirePermission('orders','enter_results'), async
           `, params);
         if (rowCount === 1) inserted++; else updated++; // INSERT ... ON CONFLICT returns 1 both cases; adjust via separate query if needed
       }
-      await ap.query('COMMIT');
+      await client.query('COMMIT');
       return res.json({ ok: true, inserted, updated });
     } catch (e) {
-      await ap.query('ROLLBACK');
+      await client.query('ROLLBACK');
       throw e;
-    }
+    } finally { client.release(); }
   } catch (e) {
+    if (e.code === 'P0027') return next(new AppError(409, 'Reabre la orden antes de modificar el antibiograma validado.', 'REPORT_REOPEN_REQUIRED'));
     console.error('[ANTIBIOGRAM_UPSERT_FAIL]', e);
     return next(new AppError(500,'Error guardando resultados','ANTIBIOGRAM_UPSERT_FAIL'));
   }
@@ -134,6 +137,7 @@ router.delete('/results', auth, requirePermission('orders','enter_results'), asy
     );
     return res.json({ deleted: rowCount });
   } catch (e) {
+    if (e.code === 'P0027') return next(new AppError(409, 'Reabre la orden antes de modificar el antibiograma validado.', 'REPORT_REOPEN_REQUIRED'));
     console.error('[ANTIBIOGRAM_DELETE_FAIL]', e);
     return next(new AppError(500,'Error eliminando resultados','ANTIBIOGRAM_DELETE_FAIL'));
   }

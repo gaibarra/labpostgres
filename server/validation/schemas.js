@@ -16,7 +16,8 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   body: z.object({
     email,
-    password: z.string().min(1)
+    password: z.string().min(1),
+    tenant: z.string().regex(/^[a-z0-9_-]{1,60}$/i).optional()
   })
 });
 
@@ -40,15 +41,17 @@ const nullableDateInput = dateInput.optional().nullable();
 // Ajuste multi-tenant mínimo: sólo validamos campos realmente presentes
 const createPatientSchema = z.object({
   body: z.object({
-    full_name: z.string().min(1),
-    date_of_birth: nullableDateInput,
+    full_name: z.string().trim().min(2).max(250),
+    date_of_birth: nullableDateInput.refine(v => !v || normalizeCivilDate(v) <= new Date().toISOString().slice(0,10), 'La fecha de nacimiento no puede estar en el futuro'),
     sex: z.string().optional().nullable(),
-    email: z.string().email().optional().nullable(),
-  phone_number: z.string().optional().nullable(),
+    email: z.string().trim().email().optional().nullable(),
+  phone_number: z.string().trim().transform(v=>v.replace(/[\s().-]/g,'')).refine(v=>/^\+?\d{7,15}$/.test(v),'Teléfono inválido').optional().nullable(),
   address: z.string().optional().nullable(),
   contact_name: z.string().optional().nullable(),
-  contact_phone: z.string().optional().nullable(),
-  clinical_history: z.string().optional().nullable()
+  contact_phone: z.string().trim().transform(v=>v.replace(/[\s().-]/g,'')).refine(v=>/^\+?\d{7,15}$/.test(v),'Teléfono de contacto inválido').optional().nullable(),
+  clinical_history: z.string().max(20000).optional().nullable(),
+  preferred_contact: z.enum(['email','phone','whatsapp','in_person']).optional().nullable(),
+  contact_relationship: z.string().max(100).optional().nullable()
   })
 });
 
@@ -60,6 +63,7 @@ const updatePatientSchema = z.object({
 // Work Orders
 const createWorkOrderSchema = z.object({
   body: z.object({
+    quote_id: uuid.optional().nullable(),
     folio: z.string().optional().nullable(),
     patient_id: uuid.optional().nullable(),
     referring_entity_id: uuid.optional().nullable(),
@@ -89,38 +93,38 @@ const updateWorkOrderSchema = z.object({
   params: z.object({ id: uuid })
 });
 
-// Quotes
+// Quotes: lifecycle actions have separate endpoints; monetary totals are server-calculated.
+const recipientSchema = z.object({
+  type: z.enum(['Institución pública','Institución privada','Profesional independiente','Empresa','Particular']).default('Institución pública'),
+  legal_nature: z.enum(['','Física','Moral']).default(''),
+  name: z.string().trim().max(300).default(''),
+  unit: z.string().trim().max(300).default(''), area: z.string().trim().max(300).default(''),
+  contact_name: z.string().trim().max(250).default(''), contact_role: z.string().trim().max(200).default(''),
+  email: z.union([z.literal(''),z.string().email()]).default(''), phone: z.string().trim().max(50).default(''),
+  rfc: z.string().trim().max(20).default(''), address: z.string().trim().max(1000).default('')
+});
 const quoteItemSchema = z.object({
-  item_type: z.string().optional().nullable(),
-  item_id: uuid.optional().nullable(),
-  item_name: z.string().optional().nullable(),
-  base_price: z.number().nonnegative().optional().nullable(),
-  discount_amount: z.number().nonnegative().optional().nullable(),
-  discount_percent: z.number().nonnegative().optional().nullable(),
-  final_price: z.number().nonnegative().optional().nullable(),
-  position: z.number().int().optional().nullable(),
+  item_type: z.enum(['study','package']), item_id: uuid, item_name: z.string().max(500),
+  base_price: z.number().nonnegative(), final_price: z.number().nonnegative().optional(),
+  quantity: z.number().int().min(1).max(1000000).nullable().optional(),
+  discount_mode: z.enum(['price','amount','percent']).optional(), discount_value: z.number().nonnegative().optional(),
+  discount_amount: z.number().nonnegative().optional(), discount_percent: z.number().min(0).max(100).optional(),
 });
-
-const createQuoteSchema = z.object({
-  body: z.object({
-    quote_number: z.string().optional().nullable(),
-    referring_entity_id: uuid.optional().nullable(),
-    status: z.string().optional().nullable(),
-    quote_date: z.string().datetime().optional().nullable(),
-    expires_at: z.string().datetime().optional().nullable(),
-    subtotal: z.number().nonnegative().optional().nullable(),
-    descuento: z.number().nonnegative().optional().nullable(),
-    descuento_percent: z.number().nonnegative().optional().nullable(),
-    total_price: z.number().nonnegative().optional().nullable(),
-    notes: z.string().optional().nullable(),
-    items: z.array(quoteItemSchema).optional().nullable(),
-  })
+const quoteBody = z.object({
+  referring_entity_id: uuid.nullable().optional(), customer_id: uuid.nullable().optional(),
+  mode: z.enum(['services','tariff']).default('services'), recipient: recipientSchema.default({}),
+  subject: z.string().trim().max(500).default(''), responsible_name: z.string().trim().max(250).default(''),
+  request_reference: z.string().trim().max(300).default(''),
+  quote_date: z.string().datetime().nullable().optional(), expires_at: z.string().datetime().nullable().optional(),
+  service_start: nullableDateInput, service_end: nullableDateInput,
+  conditions: z.object({payment:z.string().max(3000).default(''),collection:z.string().max(3000).default(''),delivery:z.string().max(3000).default(''),scope:z.string().max(3000).default(''),exclusions:z.string().max(3000).default(''),comments:z.string().max(3000).default('')}).default({}),
+  notes: z.string().max(10000).nullable().optional(),
+  discount_mode: z.enum(['amount','percent']).default('amount'), discount_value: z.number().nonnegative().optional(),
+  descuento: z.number().nonnegative().optional(), items: z.array(quoteItemSchema).max(500).default([]),
+  expected_version: z.number().int().positive().optional()
 });
-
-const updateQuoteSchema = z.object({
-  body: createQuoteSchema.shape.body.partial(),
-  params: z.object({ id: uuid })
-});
+const createQuoteSchema = z.object({body:quoteBody});
+const updateQuoteSchema = z.object({body:quoteBody.extend({expected_version:z.number().int().positive()}),params:z.object({id:uuid})});
 
 module.exports = {
   registerSchema,
@@ -168,7 +172,7 @@ const allowedEntityTypes = ['Médico','Institución'];
 
 const referrerCreateSchema = z.object({
   body: z.object({
-    name: z.string().min(2),
+    name: z.string().trim().min(2),
     entity_type: z.preprocess(v=>normalizeEntityType(v), z.enum(['Médico','Institución']).nullable().optional()),
     specialty: z.string().optional().nullable(),
     // email opcional: permitir cadena vacía y normalizar a null antes de validar.

@@ -6,7 +6,7 @@ import AIAssistDialog from '../AIAssistDialog';
 
 // Vitest globals (vi) instead of jest
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock('@/contexts/SettingsContext', () => ({ useSettings: () => ({ settings: { integrations: { openaiApiKey: 'sk-test' } } }) }));
+vi.mock('@/contexts/SettingsContext', () => ({ useSettings: () => ({ settings: { integrations: { openaiApiKeyConfigured: true } } }) }));
 vi.mock('@/lib/apiClient', () => ({
   __esModule: true,
   default: {
